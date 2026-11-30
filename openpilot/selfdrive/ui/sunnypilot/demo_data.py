@@ -74,6 +74,15 @@ def build_state(scenario, t: float | None = None, network_type=log.DeviceState.N
   ds.deviceState.started = True
   ds.deviceState.networkType = network_type
   ds.deviceState.networkStrength = log.DeviceState.NetworkStrength.good
+  ds.deviceState.cpuTempC = [48.2, 51.0, 49.5, 47.9]  # sensors page device panel (values like the device's)
+  ds.deviceState.gpuTempC = [45.3]
+  ds.deviceState.memoryTempC = 44.0
+  ds.deviceState.intakeTempC = 31.0
+  ds.deviceState.exhaustTempC = -40.0  # no sensor on this device: left out
+  ds.deviceState.somPowerDrawW = 4.1
+  ds.deviceState.fanSpeedPercentDesired = 30
+  ds.deviceState.freeSpacePercent = 10.1
+  ds.deviceState.memoryUsagePercent = 31
   ps = messaging.new_message('pandaStates', 1)
   ps.pandaStates[0].pandaType = log.PandaState.PandaType.dos
   ps.pandaStates[0].ignitionLine = True
@@ -115,6 +124,10 @@ def build_state(scenario, t: float | None = None, network_type=log.DeviceState.N
   gps = messaging.new_message('gpsLocationExternal')
   gps.gpsLocationExternal.hasFix = True
   gps.gpsLocationExternal.speed = (25.0 if moving else 0.0) + (0.0 if t is None else 3.0 * math.sin(t * 0.5))
+  gps.gpsLocationExternal.bearingDeg = 47.0 if t is None else (47.0 + 10.0 * t) % 360.0  # sensors page
+  gps.gpsLocationExternal.altitude = 265.4 if t is None else 265.4 + 30.0 * math.sin(t * 0.05)
+  gps.gpsLocationExternal.verticalAccuracy = 6.0
+  gps.gpsLocationExternal.satelliteCount = 9
   msgs.append(gps)
 
   car = messaging.new_message('carState')

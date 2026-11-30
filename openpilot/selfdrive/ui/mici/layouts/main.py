@@ -14,6 +14,7 @@ if gui_app.sunnypilot_ui():
   from openpilot.selfdrive.ui.sunnypilot.mici.layouts.settings import SettingsLayoutSP as SettingsLayout
   from openpilot.selfdrive.ui.sunnypilot.mici.layouts.home import MiciHomeLayoutSP as MiciHomeLayout
   from openpilot.selfdrive.ui.sunnypilot.mici.layouts.car_data import MiciCarDataLayout, page_timeout
+  from openpilot.selfdrive.ui.sunnypilot.mici.layouts.sensors import MiciSensorsLayout
 
 ONROAD_DELAY = 2.5  # seconds
 
@@ -34,11 +35,12 @@ class MiciMainLayout(Scroller):
     self._settings_layout = SettingsLayout()
     self._car_onroad_layout = AugmentedRoadView()
     self._car_data_layout = MiciCarDataLayout() if gui_app.sunnypilot_ui() else None
+    self._sensors_layout = MiciSensorsLayout() if gui_app.sunnypilot_ui() else None  # left of the road view
     self._body_onroad_layout = BodyLayout()
 
     # Initialize widget rects
     for widget in (self._home_layout, self._alerts_layout, self._settings_layout,
-                   self._car_onroad_layout, self._car_data_layout, self._body_onroad_layout):
+                   self._car_onroad_layout, self._car_data_layout, self._sensors_layout, self._body_onroad_layout):
       if widget is None:
         continue
       # TODO: set parent rect and use it if never passed rect from render (like in Scroller)
@@ -47,6 +49,7 @@ class MiciMainLayout(Scroller):
     self._scroller.add_widgets([
       self._alerts_layout,
       self._home_layout,
+      *([self._sensors_layout] if self._sensors_layout is not None else []),
       self._car_onroad_layout,
       *([self._car_data_layout] if self._car_data_layout is not None else []),
       self._body_onroad_layout,
@@ -111,15 +114,19 @@ class MiciMainLayout(Scroller):
     """The car data page gets its own interactive timeout: the global Interactivity Timeout setting when set, else 15 s
     (the default is 5 s while driving). The scroller does not update pages that are off screen, so the page position
     is checked here."""
-    if self._car_data_layout is None:
+    pages = [p for p in (self._car_data_layout, self._sensors_layout) if p is not None]
+    if not pages:
       return
-    in_view = abs(self._car_data_layout.rect.x - self._rect.x) < self._rect.width / 2  # more than half of the page is on screen
+    # more than half of one of the pages is on screen
+    in_view = any(abs(p.rect.x - self._rect.x) < self._rect.width / 2 for p in pages)
     if in_view != self._car_data_in_view:
       self._car_data_in_view = in_view
       device.set_override_interactive_timeout(page_timeout(ui_state.custom_interactive_timeout) if in_view else None)
 
   def _handle_transitions(self):
     self._update_car_data_timeout()
+    if self._sensors_layout is not None:
+      self._sensors_layout.tick()  # the drive's g peaks, also while the page is hidden; never raises
 
     # Don't pop if onboarding
     if gui_app.widget_in_stack(self._onboarding_window):

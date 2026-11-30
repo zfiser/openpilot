@@ -76,6 +76,22 @@ def send_state(pm: PubMaster, scenario, t: float | None = None, network_type=log
     pm.send(msg.which(), msg)
 
 
+def send_sensors(pm: PubMaster, t: float) -> None:
+  """Fake g forces (a drive with braking, speeding up and corners both ways) and cabin loudness for the sensors page."""
+  import math
+  dm = messaging.new_message('deviceMotion', valid=True)
+  forward = 0.12 * math.sin(t * 0.9) - 0.30 * max(0.0, math.sin(t * 0.35)) ** 3
+  right = 0.32 * math.sin(t * 0.55)
+  for field, (x, y, z) in (("accelerationDevice", (forward * 9.81, right * 9.81, 0.0)), ("angularVelocityDevice", (0.0, 0.0, 0.0)),
+                           ("velocityDevice", (20.0, 0.0, 0.0))):
+    m = getattr(dm.deviceMotion, field)
+    m.x, m.y, m.z, m.valid = x, y, z, True
+  pm.send('deviceMotion', dm)
+  sp = messaging.new_message('soundPressure', valid=True)
+  sp.soundPressure.soundPressureWeightedDb = 62.0 + 2.0 * math.sin(t)
+  pm.send('soundPressure', sp)
+
+
 def demo_shots(out_dir: str, layout, ui_state) -> None:
   """The demo build: nothing published, ui_state makes up the data. One road view per situation (mid situation), then the
   car data page and its panels."""
@@ -131,6 +147,9 @@ def save_shots(out_dir: str, layout, pm: PubMaster, ui_state) -> None:
       for n in range(1, 6):
         plan.append((scenario, idx, f"data_panel{n}", layout._car_data_layout))
       plan.append((scenario, idx, "hug_arrow_left", layout._car_onroad_layout))  # the oil line next to the left hug arrow
+      plan.append((scenario, idx, "sensors", layout._sensors_layout))  # last in the plan: the g trail has the whole run
+      plan.append((scenario, idx, "sensors_tiles", layout._sensors_layout))
+      plan.append((scenario, idx, "sensors_device", layout._sensors_layout))
     if scenario[0].startswith("lateral only, medium"):  # steering: the hug screen open, and the arrows with it closed
       plan.append((scenario, idx, "hug_open", layout._car_onroad_layout))
       plan.append((scenario, idx, "hug_arrow_left", layout._car_onroad_layout))
@@ -141,6 +160,7 @@ def save_shots(out_dir: str, layout, pm: PubMaster, ui_state) -> None:
   for _ in gui_app.render():
     scenario, idx, page_name, page = plan[step]
     send_state(pm, scenario)
+    send_sensors(pm, frame / 60.0)
     hug_msg = messaging.new_message('modelDataV2SP')
     hug_msg.modelDataV2SP.hugSide = hug_sides.get(page_name, 0)
     hug_msg.modelDataV2SP.hugAuto = page_name == "hug_arrow_right"
@@ -161,6 +181,11 @@ def save_shots(out_dir: str, layout, pm: PubMaster, ui_state) -> None:
         hug._state.touched(time.monotonic())
       else:
         hug._state.close()
+    if page_name.startswith("sensors") and wait == 60:  # the sensors page: top, the tiles, the device panel
+      sens = layout._sensors_layout
+      sens.tracker.height_min, sens.tracker.height_max = 241.4, 305.2  # a drive's range (0xd6), the shots' height is fixed
+      target = {"sensors": None, "sensors_tiles": sens._rows[0], "sensors_device": sens._device}[page_name]
+      sens._scroller.scroll_to(0 if target is None else target.rect.y - sens._scroller.rect.y - sens._pad)
     if page_name.startswith("data_panel") and wait == 60:  # scroll_to is relative: once, after the page has laid out
       data = layout._car_data_layout
       n = int(page_name[-1]) - 1
@@ -218,7 +243,7 @@ def main() -> None:
 
     pm = PubMaster(["deviceState", "pandaStates", "selfdriveState", "radarState", "longitudinalPlan", "carStateSP", "carState", "modelV2",
                    "driverMonitoringState", "driverStateV2", "peripheralState", "selfdriveStateSP", "gpsLocationExternal",
-                   "modelDataV2SP", "extrinsicsCalibration"])
+                   "modelDataV2SP", "extrinsicsCalibration", "deviceMotion", "soundPressure"])
 
     if args.shots:
       save_shots(args.shots, layout, pm, ui_state)

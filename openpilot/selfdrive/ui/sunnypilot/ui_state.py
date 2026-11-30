@@ -37,7 +37,8 @@ class UIStateSP:
     self.sm_services_ext = [
       "modelManagerSP", "selfdriveStateSP", "longitudinalPlanSP", "backupManagerSP",
       "lateralTorqueParameters", "carStateSP", "liveMapDataSP", "carParamsSP", "lateralDelay",
-      "peripheralState", "modelDataV2SP"
+      "peripheralState", "modelDataV2SP",
+      "deviceMotion", "soundPressure",  # the sensors page (g forces, cabin loudness: a number, no audio)
     ]
 
     self.sunnylink_state = SunnylinkState()

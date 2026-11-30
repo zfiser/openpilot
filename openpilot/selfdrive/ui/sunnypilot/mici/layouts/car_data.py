@@ -359,7 +359,9 @@ class _TileRow(Widget):
 
       label, value = self._labels(item.key)
       label.set_text(item.label)
-      if item.key == "today":
+      if getattr(item, "text", None) is not None:  # a ready text (the sensors page)
+        text = item.text
+      elif item.key == "today":
         text = today_text(item)
       elif item.key == "engine_temp":
         text = engine_text(item)
