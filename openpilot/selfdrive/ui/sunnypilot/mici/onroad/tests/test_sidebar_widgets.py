@@ -62,13 +62,16 @@ def _load_sidebar():
     "openpilot.selfdrive.ui.sunnypilot.mici.onroad.gps_speed": _stub_module(
       "openpilot.selfdrive.ui.sunnypilot.mici.onroad.gps_speed", gps_speed=mock.MagicMock(return_value=None)),
     "openpilot.selfdrive.ui.sunnypilot.mici.onroad.display_options": _stub_module(
-      "openpilot.selfdrive.ui.sunnypilot.mici.onroad.display_options", GPS_SPEED="a", LEAD_DISTANCE="b", BRAKE_DOT="c", RPM="d",
+      "openpilot.selfdrive.ui.sunnypilot.mici.onroad.display_options", GPS_SPEED="a", LEAD_DISTANCE="b", BRAKE_DOT="c", RPM="d", STOP_DISTANCE="e",
       DisplayOptions=lambda params: types.SimpleNamespace(enabled=lambda key: True)),
     "openpilot.selfdrive.ui.sunnypilot.mici.onroad.brake_indicator": _stub_module(
       "openpilot.selfdrive.ui.sunnypilot.mici.onroad.brake_indicator", friction_braking=mock.MagicMock(return_value=False)),
     "openpilot.selfdrive.ui.sunnypilot.mici.onroad.lead_distance": _stub_module(
       "openpilot.selfdrive.ui.sunnypilot.mici.onroad.lead_distance", CLOSING=-1, OPENING=1, LeadTrend=mock.MagicMock(), DistanceText=mock.MagicMock(),
       lead_distance=mock.MagicMock(return_value=None)),
+    "openpilot.selfdrive.ui.sunnypilot.mici.onroad.stop_distance": _stub_module(
+      "openpilot.selfdrive.ui.sunnypilot.mici.onroad.stop_distance", stop_distance_text=mock.MagicMock(return_value=None),
+      GREEN="green", ORANGE="orange", RED="red", gap_level=mock.MagicMock(return_value=None), moving_speed=mock.MagicMock(return_value=None)),
     "openpilot.selfdrive.ui.sunnypilot": _stub_module("openpilot.selfdrive.ui.sunnypilot"),
     "openpilot.selfdrive.ui.sunnypilot.mici": _stub_module("openpilot.selfdrive.ui.sunnypilot.mici"),
     "openpilot.selfdrive.ui.sunnypilot.mici.onroad": _stub_module("openpilot.selfdrive.ui.sunnypilot.mici.onroad"),

@@ -13,6 +13,7 @@ from openpilot.selfdrive.ui.sunnypilot.mici.onroad import display_options
 from openpilot.selfdrive.ui.sunnypilot.mici.onroad.brake_indicator import friction_braking
 from openpilot.selfdrive.ui.sunnypilot.mici.onroad.gps_speed import gps_speed
 from openpilot.selfdrive.ui.sunnypilot.mici.onroad.lead_distance import CLOSING, OPENING, DistanceText, LeadTrend, lead_distance
+from openpilot.selfdrive.ui.sunnypilot.mici.onroad.stop_distance import GREEN, ORANGE, RED, gap_level, moving_speed, stop_distance_text
 from openpilot.selfdrive.ui.ui_state import ui_state
 from openpilot.system.ui.lib.application import FontWeight, gui_app
 from openpilot.system.ui.lib.text_measure import measure_text_cached
@@ -31,6 +32,10 @@ BRAKE_DOT_RADIUS = 5  # a 10 px dot
 BRAKE_DOT_GAP = 9  # between the dot and the GPS speed digits
 BRAKE_DOT_COLOR = rl.Color(255, 90, 0, 255)
 SPEED_BOTTOM_MARGIN = 10  # the text box has some padding below the digits, this lines them up with the wheel icon
+STOP_FONT_SIZE = LEAD_FONT_SIZE  # the stopping distance above the lead distance, as big, no unit (the symbol tells them apart)
+STOP_GAP = 0  # px between the stopping distance and the lead distance's place (kept free also without a lead)
+STOP_ICON_R, STOP_ICON_GAP = 8, 7  # the brake warning symbol in front of the number: a circle in brackets
+STOP_COLORS = {GREEN: rl.Color(64, 220, 96, 255), ORANGE: rl.Color(255, 150, 30, 255), RED: rl.Color(255, 64, 64, 255)}
 
 
 class MiciSidebarWidgets(Widget):
@@ -43,6 +48,7 @@ class MiciSidebarWidgets(Widget):
     self._speed_font = gui_app.font(FontWeight.BOLD)
     self._lead_trend = LeadTrend()
     self._distance_text = DistanceText()
+    self._stop_level: str | None = None  # the stopping distance colour of the last frame (hysteresis)
     self._options = display_options.DisplayOptions(ui_state.params)
     self._speed_left = 0.0  # left edge and vertical centre of the GPS speed digits, where the brake dot goes next to
     self._speed_center_y = 0.0
@@ -61,11 +67,48 @@ class MiciSidebarWidgets(Widget):
     indicator_slot = rl.Rectangle(sidebar.x, sidebar.y + slot_height, sidebar.width, slot_height)
 
     self._confidence_ball.render_static(confidence_slot, max(16, min(20, int(slot_height * 0.28))))
-    if self._stop_light_visible():
+    stop_light = self._stop_light_visible()
+    if stop_light:
       self._draw_stop_light_icon(indicator_slot)
     self._draw_gps_speed(rect)
     self._draw_lead_distance(rect)
     self._draw_brake_dot(rect)
+    if not stop_light:  # the stop light icon uses the middle of the sidebar
+      try:
+        self._draw_stop_distance(rect)
+      except Exception:
+        pass
+
+  def _draw_stop_distance(self, rect: rl.Rectangle) -> None:
+    """The stopping distance at the current speed (stop_distance.py) above the lead distance's place: the brake warning
+    symbol and the number (m, or ft with imperial units; no unit shown, like the lead distance), right aligned."""
+    if not self._options.enabled(display_options.STOP_DISTANCE):
+      return
+    text = stop_distance_text(ui_state.sm, ui_state.started_frame, ui_state.is_metric)
+    if text is None:
+      return
+    number = text.split(" ")[0]
+    # green / orange / red against the radar gap to the car ahead, white without one (stop_distance.gap_level)
+    self._stop_level = gap_level(moving_speed(ui_state.sm, ui_state.started_frame) or 0.0,
+                                 lead_distance(ui_state.sm, ui_state.started_frame), self._stop_level)
+    color = STOP_COLORS.get(self._stop_level, WHITE)
+    font = self._speed_font
+    speed_h = measure_text_cached(font, "0", SPEED_FONT_SIZE).y
+    lead_h = measure_text_cached(font, "0", LEAD_FONT_SIZE).y
+    number_size = measure_text_cached(font, number, STOP_FONT_SIZE)
+    y = rect.y + rect.height - SPEED_BOTTOM_MARGIN - speed_h - LEAD_GAP - lead_h - STOP_GAP - number_size.y
+    number_x = rect.x + rect.width - SPEED_RIGHT_MARGIN - number_size.x
+    rl.draw_text_ex(font, number, rl.Vector2(number_x, y), STOP_FONT_SIZE, 0, color)
+    self._draw_brake_symbol(number_x - STOP_ICON_GAP - STOP_ICON_R * 1.6, y + number_size.y * 0.52, color)
+
+  def _draw_brake_symbol(self, cx: float, cy: float, color: rl.Color) -> None:
+    """The dash's brake warning light: a circle with '!' between two brackets."""
+    r = STOP_ICON_R
+    rl.draw_ring(rl.Vector2(cx, cy), r - 1.2, r + 1.2, 0, 360, 32, color)
+    for start in (-50, 130):  # the brackets: arcs right and left, outside the circle
+      rl.draw_ring(rl.Vector2(cx, cy), r * 1.6 - 1.2, r * 1.6 + 1.2, start, start + 100, 16, color)
+    rl.draw_rectangle_rec(rl.Rectangle(cx - 1.1, cy - r * 0.55, 2.2, r * 0.65), color)  # the '!'
+    rl.draw_circle_v(rl.Vector2(cx, cy + r * 0.4), 1.2, color)
 
   def _draw_gps_speed(self, rect: rl.Rectangle) -> None:
     """Right aligned in the bottom right corner of the screen, a number without a unit."""

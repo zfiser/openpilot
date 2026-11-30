@@ -38,6 +38,7 @@ inline static std::unordered_map<std::string, ParamKeyAttributes> keys = {
     {"ShowLeadDistance", {PERSISTENT | BACKUP, BOOL, "1"}},
     {"ShowBrakeDot", {PERSISTENT | BACKUP, BOOL, "1"}},
     {"ShowRpm", {PERSISTENT | BACKUP, BOOL, "1"}},
+    {"ShowStopDistance", {PERSISTENT | BACKUP, BOOL, "1"}},
     {"LaneChangeSmoothing", {PERSISTENT | BACKUP, INT, "5"}},  // 1 smoothest .. 9, 10 stock
     {"HugLeftCm", {PERSISTENT | BACKUP, INT, "70"}},  // old one level setting, read once into HugLeft2Cm
     {"HugRightCm", {PERSISTENT | BACKUP, INT, "70"}},

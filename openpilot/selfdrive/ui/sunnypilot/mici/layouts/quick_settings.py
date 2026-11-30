@@ -125,6 +125,7 @@ def driving_screen_panel() -> SettingsPanel:
     BigBoolParam("gps speed", "ShowGpsSpeed"),
     BigBoolParam("lead\ndistance", "ShowLeadDistance"),
     BigBoolParam("brake dot", "ShowBrakeDot"),
+    BigBoolParam("stopping\ndistance", "ShowStopDistance"),  # bottom left: reaction + hard braking at the current speed
     BigBoolParam("radar\nmarker", "ShowRadarDot"),  # brackets around the car the radar has as its lead (radar_dot.py)
     BigBoolParam("ecu data", "ToyotaEcuData"),  # oil, tyres, batteries ... read once a minute; applies at the next car start
     BigBoolParam("engine rpm", "ShowRpm"),

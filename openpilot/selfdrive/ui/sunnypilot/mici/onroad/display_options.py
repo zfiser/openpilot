@@ -9,7 +9,8 @@ from collections.abc import Callable
 
 GPS_SPEED, LEAD_DISTANCE, BRAKE_DOT, RPM = "ShowGpsSpeed", "ShowLeadDistance", "ShowBrakeDot", "ShowRpm"
 RADAR_DOT = "ShowRadarDot"
-KEYS = (GPS_SPEED, LEAD_DISTANCE, BRAKE_DOT, RPM, RADAR_DOT)
+STOP_DISTANCE = "ShowStopDistance"
+KEYS = (GPS_SPEED, LEAD_DISTANCE, BRAKE_DOT, RPM, RADAR_DOT, STOP_DISTANCE)
 REFRESH_SECONDS = 1.0  # the settings are read this often instead of on every frame
 
 
