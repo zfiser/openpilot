@@ -29,7 +29,7 @@ DIAG_ITEMS = [("rpm", "Engine RPM", 1850.0, "rpm", True), ("engine_temp", "Engin
               ("diag_boost_lower", "Boost lower", 17.0, "C", True), ("diag_cabin", "Cabin", 16.0, "C", True),
               ("diag_ac_power", "A/C power", 0.0, "kW", True), ("diag_12v_v", "12V", 14.48, "V", True),
               ("diag_12v_a", "12V current", 5.87, "A", True), ("diag_12v_temp", "12V temp", 11.9, "C", True),
-              ("diag_12v_smooth", "12V smoothed", 14.14, "V", True), ("diag_12v_relay", "12V before relay", 11.29, "V", True),
+              ("diag_12v_smooth", "12V smoothed", 14.14, "V", True),
               ("diag_aux_v", "Aux", 14.38, "V", True),
               *[(f"diag_hv_temp{i}", f"HV {i}", t, "C", True) for i, t in enumerate((15.35, 15.71, 15.05, 15.05, 15.76, 15.25), 1)],
               *[(f"diag_tire_p_{w}", w, p, "kPa", True) for w, p in (("fl", 253.4), ("fr", 250.0), ("rl", 251.7), ("rr", 253.4))],
@@ -199,7 +199,7 @@ WANDER = {"rpm": 700.0, "engine_temp": 6.0, "diag_oil_temp": 8.0, "diag_coolant"
           "diag_mg_inverter": 5.0, "diag_gen_inverter": 5.0, "diag_inverter_coolant": 4.0, "diag_rear_inverter_coolant": 3.0,
           "diag_boost_upper": 4.0, "diag_boost_lower": 4.0, "diag_cabin": 1.5,
           "diag_ac_power": 0.6, "diag_12v_v": 0.25, "diag_12v_a": 8.0, "diag_12v_temp": 1.0,
-          "diag_12v_smooth": 0.15, "diag_12v_relay": 0.2, "diag_aux_v": 0.2}
+          "diag_12v_smooth": 0.15, "diag_aux_v": 0.2}
 WARM = {"diag_oil_temp": 70.0, "diag_coolant": 70.0, "diag_transaxle_oil": 45.0, "diag_mg_inverter": 30.0, "diag_gen_inverter": 30.0,
         "diag_inverter_coolant": 25.0, "diag_rear_inverter_coolant": 20.0, "diag_boost_upper": 25.0, "diag_boost_lower": 25.0,
         "engine_temp": 70.0, "diag_cabin": 5.0, "diag_ac_power": 0.8,
