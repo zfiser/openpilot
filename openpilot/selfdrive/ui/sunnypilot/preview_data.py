@@ -4,20 +4,15 @@ Copyright (c) 2021-, Haibin Wen, sunnypilot, and a number of other contributors.
 This file is part of sunnypilot and is licensed under the MIT License.
 See the LICENSE.md file in the root directory for more details.
 
-Fake onroad data for the mici UI: the message builder of the PC preview (tests/ui_preview.py) and the demo build (DEMO).
-With DEMO = True the UI shows the driving screen and the car data page with animated values while the car is off; real
-ignition always ends it (ui_state.py). Only the UI reads these messages, nothing is published.
+Fake onroad data for the mici UI: the message builder of the PC preview (tests/ui_preview.py). Nothing is published on the car.
 """
 import json
 import math
 import os
-import random
 
 from openpilot.cereal import custom, log, messaging
 
-DEMO = False  # the demo build (branch mici-sidebar-car-data-demo) sets this to True
-
-ROAD = json.load(open(os.path.join(os.path.dirname(os.path.abspath(__file__)), "demo_road.json")))  # a real road of 16 Nov
+ROAD = json.load(open(os.path.join(os.path.dirname(os.path.abspath(__file__)), "preview_road.json")))  # a real road of 16 Nov
 
 # the values read from the ECUs (diag_*), as answered by the car on 24 Nov (analysis 2026-11-23_diag, probe 1 and 2)
 DIAG_ITEMS = [("rpm", "Engine RPM", 1850.0, "rpm", True), ("engine_temp", "Engine temp", 17.0, "C", True),
@@ -55,7 +50,7 @@ def build_state(scenario, t: float | None = None, network_type=log.DeviceState.N
   fixed_confidence = extra[0] if extra else None
   lat_only = bool(extra[1]) if len(extra) > 1 else False
   alert_text = extra[2] if len(extra) > 2 else None  # a message that covers the top of the road view
-  road = len(extra) > 3 and extra[3] == "road"  # the recorded road of demo_road.json
+  road = len(extra) > 3 and extra[3] == "road"  # the recorded road of preview_road.json
   R = dict(ROAD, **extra[5]) if len(extra) > 5 and extra[5] else ROAD  # a road scene with other radar / lead values
   if road:
     items = list(items) + [("lead_distance", "Lead distance", R["lead_distance"], "m", True),
@@ -181,81 +176,3 @@ def build_state(scenario, t: float | None = None, network_type=log.DeviceState.N
     out.key, out.label, out.value, out.unit, out.valid = key, label, value, unit, valid
   msgs.append(cs)
   return msgs
-
-
-# ***** the demo build: a slow loop through driving situations, every value wandering *****
-SITUATION_SECONDS = 20.0
-HUG_LEFT, HUG_RIGHT = 1, -1
-
-
-def _wander(key: str, t: float, amplitude: float) -> float:
-  """A smooth pseudo random movement of one value: two sines with periods and phases fixed per key."""
-  rnd = random.Random(key)
-  f1, f2, p1, p2 = rnd.uniform(0.05, 0.2), rnd.uniform(0.3, 0.7), rnd.uniform(0, 6.3), rnd.uniform(0, 6.3)
-  return amplitude * (0.7 * math.sin(t * f1 + p1) + 0.3 * math.sin(t * f2 + p2))
-
-
-WANDER = {"rpm": 700.0, "engine_temp": 6.0, "diag_oil_temp": 8.0, "diag_coolant": 6.0, "diag_transaxle_oil": 6.0,
-          "diag_mg_inverter": 5.0, "diag_gen_inverter": 5.0, "diag_inverter_coolant": 4.0, "diag_rear_inverter_coolant": 3.0,
-          "diag_boost_upper": 4.0, "diag_boost_lower": 4.0, "diag_cabin": 1.5,
-          "diag_ac_power": 0.6, "diag_12v_v": 0.25, "diag_12v_a": 8.0, "diag_12v_temp": 1.0,
-          "diag_12v_smooth": 0.15, "diag_aux_v": 0.2}
-WARM = {"diag_oil_temp": 70.0, "diag_coolant": 70.0, "diag_transaxle_oil": 45.0, "diag_mg_inverter": 30.0, "diag_gen_inverter": 30.0,
-        "diag_inverter_coolant": 25.0, "diag_rear_inverter_coolant": 20.0, "diag_boost_upper": 25.0, "diag_boost_lower": 25.0,
-        "engine_temp": 70.0, "diag_cabin": 5.0, "diag_ac_power": 0.8,
-        "diag_tire_t_fl": 12.0, "diag_tire_t_fr": 12.0, "diag_tire_t_rl": 10.0, "diag_tire_t_rr": 10.0, "diag_hv_temp1": 10.0,
-        "diag_hv_temp2": 10.0, "diag_hv_temp3": 10.0, "diag_hv_temp4": 10.0, "diag_hv_temp5": 10.0, "diag_hv_temp6": 10.0}
-
-
-def demo_items(t: float) -> list:
-  """The car data items (tiles and ECU panels), warmed up from the 24 Nov values and wandering."""
-  out = []
-  for key, label, value, unit, valid in DIAG_ITEMS:
-    v = value + WARM.get(key, 0.0) + _wander(key, t, WANDER.get(key, 1.0 if key.startswith("diag_") else 0.0))
-    if key.startswith(("diag_ac_power", "rpm")):
-      v = max(v, 0.0)
-    if key == "odometer":
-      v = value + t * 0.02
-    out.append((key, label, v, unit, valid))
-  return out
-
-
-def demo_situation(t: float) -> tuple[str, tuple, int]:
-  """(name, scenario for build_state, hug side) of the loop at t seconds."""
-  n = int(t // SITUATION_SECONDS) % 5
-  phase = (t % SITUATION_SECONDS) / SITUATION_SECONDS
-  items = demo_items(t)
-  far = 55.0 + 25.0 * math.sin(t * 0.2)
-  if n == 1:  # catching up on a slower car: brackets amber -> orange -> red, decimal distance under 10 m
-    d = max(30.0 - 24.0 * phase, 6.0)
-    lead = {"radar_distance": d, "radar_rel_speed": -4.0 if d > 6.0 else 0.0, "lead_distance": d,
-            "lead": {"dRel": d, "yRel": 0.1, "vRel": -4.0}}
-    return "closing in", ("demo closing", False, False, False, items, None, True, None, "road", "brackets", lead), 0
-  lead = {"radar_distance": far, "radar_rel_speed": 1.5 * math.cos(t * 0.2), "lead_distance": far,
-          "lead": {"dRel": far, "yRel": 0.2 * math.sin(t * 0.3), "vRel": 1.5 * math.cos(t * 0.2)}}
-  if n == 0:
-    return "lateral only", ("demo lateral", False, False, False, items, None, True, None, "road", "brackets", lead), 0
-  if n == 2:
-    return "hug left", ("demo hug left", False, False, False, items, None, True, None, "road", "brackets", lead), HUG_LEFT
-  if n == 3:
-    alert = "Car ahead" if phase < 0.25 else None
-    return "car ahead alert", ("demo alert", False, False, False, items, None, True, alert, "road", "brackets", lead), HUG_RIGHT
-  return "engaged", ("demo engaged", True, False, True, items, None, False, None, "road", "brackets", lead), 0
-
-
-def demo_messages(t: float) -> list:
-  """All messages of the demo at t seconds since it started."""
-  name, scenario, hug = demo_situation(t)
-  phase = (t % SITUATION_SECONDS) / SITUATION_SECONDS
-  # a calm driver and a confident model (the preview sweeps both to their red ends); one short low-confidence moment
-  confidence = 0.35 if name == "car ahead alert" and 0.5 < phase < 0.65 else 0.85 + 0.1 * math.sin(t * 0.3)
-  scenario = scenario[:5] + (confidence,) + scenario[6:]
-  out = build_state(scenario, t)
-  for m in out:
-    if m.which() == "driverMonitoringState":
-      m.driverMonitoringState.visionPolicyState.pose.yaw = 0.08 * math.sin(t * 0.5)
-      m.driverMonitoringState.visionPolicyState.pose.pitch = 0.04 * math.sin(t * 0.7)
-  hug_msg = messaging.new_message('modelDataV2SP')
-  hug_msg.modelDataV2SP.hugSide = hug
-  out.append(hug_msg)
-  return out

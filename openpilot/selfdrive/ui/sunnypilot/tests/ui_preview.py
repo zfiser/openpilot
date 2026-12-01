@@ -23,7 +23,7 @@ import pyray as rl
 from openpilot.cereal import log, messaging
 from openpilot.cereal.messaging import PubMaster
 from openpilot.common.prefix import OpenpilotPrefix
-from openpilot.selfdrive.ui.sunnypilot.demo_data import DIAG_ITEMS, ROAD, animate_item, build_state  # noqa: F401
+from openpilot.selfdrive.ui.sunnypilot.preview_data import DIAG_ITEMS, ROAD, animate_item, build_state  # noqa: F401
 
 # name -> (lead car, planner stop, openpilot state enabled, car data items as (key, label, value, unit, valid))
 SCENARIOS = {
@@ -90,46 +90,6 @@ def send_sensors(pm: PubMaster, t: float) -> None:
   sp = messaging.new_message('soundPressure', valid=True)
   sp.soundPressure.soundPressureWeightedDb = 62.0 + 2.0 * math.sin(t)
   pm.send('soundPressure', sp)
-
-
-def demo_shots(out_dir: str, layout, ui_state) -> None:
-  """The demo build: nothing published, ui_state makes up the data. One road view per situation (mid situation), then the
-  car data page and its panels."""
-  from openpilot.system.ui.lib.application import gui_app
-  from openpilot.selfdrive.ui.sunnypilot import demo_data
-
-  os.makedirs(out_dir, exist_ok=True)
-  gui_app.set_show_touches(False)  # the developer touch outlines, off on the car unless ShowDebugInfo is set
-  gui_app.set_show_fps(False)
-  start = time.monotonic()
-  plan = [(demo_data.SITUATION_SECONDS * (n + 0.5), f"demo_{n + 1}_road", layout._car_onroad_layout) for n in range(5)]
-  plan += [(demo_data.SITUATION_SECONDS * 5 + 2, "demo_data", layout._car_data_layout)]
-  plan += [(demo_data.SITUATION_SECONDS * 5 + 4 + 2 * n, f"demo_panel{n + 1}", layout._car_data_layout) for n in range(5)]
-  step = 0
-  scrolled = False
-  for _ in gui_app.render():
-    ui_state.update()
-    t = time.monotonic() - start
-    when, name, page = plan[step]
-    road_view = layout._car_onroad_layout
-    if road_view._content_rect.width > 0:
-      road_view._calc_frame_matrix(road_view._content_rect)  # no video: set the road projection the camera view would
-    layout._scroll_to(page)
-    if name.startswith("demo_panel") and not scrolled and t > when - 1.0:
-      data = layout._car_data_layout
-      n = int(name[-1]) - 1
-      if n < len(data._panel_rows):
-        data._scroller.scroll_to(data._panel_rows[n].rect.y - data._scroller.rect.y - data._pad)
-      scrolled = True
-    if t >= when:
-      image = rl.load_image_from_screen()
-      rl.export_image(image, os.path.join(out_dir, f"{name}.png"))
-      rl.unload_image(image)
-      print("saved", name, "-", demo_data.demo_situation(t)[0], "| demo on:", ui_state._demo_on, "| started:", ui_state.started)
-      step += 1
-      scrolled = False
-      if step >= len(plan):
-        break
 
 
 def save_shots(out_dir: str, layout, pm: PubMaster, ui_state) -> None:
@@ -211,15 +171,9 @@ def main() -> None:
   parser = argparse.ArgumentParser()
   parser.add_argument("--shots", metavar="DIR", help="render all scenarios headless and save PNGs")
   parser.add_argument("--metric", action="store_true", help="start with the metric unit setting on (distances in m, not ft)")
-  parser.add_argument("--demo", metavar="DIR", help="run the demo build (demo_data.DEMO) headless for 100 s, a screenshot per situation")
   args = parser.parse_args()
 
-  if args.demo:
-    from openpilot.selfdrive.ui.sunnypilot import demo_data
-    demo_data.DEMO = True  # before ui_state is created
-    args.shots = None
-
-  if args.shots or args.demo:
+  if args.shots:
     rl.set_config_flags(rl.ConfigFlags.FLAG_WINDOW_HIDDEN)
     os.environ["OFFSCREEN"] = "1"
 
@@ -247,10 +201,6 @@ def main() -> None:
 
     if args.shots:
       save_shots(args.shots, layout, pm, ui_state)
-      gui_app.close()
-      return
-    if args.demo:
-      demo_shots(args.demo, layout, ui_state)
       gui_app.close()
       return
 
