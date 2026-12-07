@@ -5,8 +5,9 @@ This file is part of sunnypilot and is licensed under the MIT License.
 See the LICENSE.md file in the root directory for more details.
 
 Brake line: a line across the road where the car would stand still if the driver braked hard now (stop_distance.py: 1 s
-reaction plus v^2 / (2 x 7 m/s^2)), on the predicted path at that distance ahead of the front bumper, one lane wide. Same
-colour as the stopping distance number (green / orange / red against the radar gap to the car ahead, white without one) and
+reaction plus v^2 / (2 x 7 m/s^2)), on the predicted path at that distance ahead of the front bumper, one lane wide. Colour
+as the stopping distance number but white instead of green (the lane lines are green): orange / red against the radar gap,
+white when the gap is fine or without a car ahead, and
 the same setting (ShowStopDistance). Drawn while moving, also with the path hidden (ACC off). UI only, never raises.
 Car space as the radar marker (radar_dot.py): x forward, y left, z down (the road is at path z + camera height).
 """
@@ -22,8 +23,9 @@ from openpilot.selfdrive.ui.ui_state import ui_state
 
 FRONT_TO_CAMERA = RADAR_TO_CAMERA  # m, the stopping distance counts from the front bumper, the path from the camera
 HALF_WIDTH = 1.5  # m, a lane wide
-COLORS = {GREEN: rl.Color(64, 220, 96, 230), ORANGE: rl.Color(255, 150, 30, 230), RED: rl.Color(255, 64, 64, 230)}
-WHITE = rl.Color(255, 255, 255, 210)
+WHITE = rl.Color(255, 255, 255, 220)
+# white when the gap is fine (green would blend with the green lane lines and path), orange / red as the number
+COLORS = {GREEN: WHITE, ORANGE: rl.Color(255, 150, 30, 235), RED: rl.Color(255, 64, 64, 235)}
 OUTLINE = rl.Color(0, 0, 0, 150)
 THICK_NEAR, THICK_FAR = 10.0, 5.0  # px at 10 m and at 100 m (a far line near the horizon must still show)
 POST = 1.8  # the end posts stand this many line thicknesses above the line
