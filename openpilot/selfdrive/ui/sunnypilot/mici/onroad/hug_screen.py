@@ -170,11 +170,17 @@ class HugScreen:
       rl.draw_line_ex(b, c, thickness, color)
       rl.draw_circle_v(b, thickness / 2, color)  # a round tip instead of a gap between the two lines
 
-  def render(self, rect: rl.Rectangle, content=None) -> None:  # content: the camera picture rectangle (rl.Rectangle)
-    if not self.is_open:
+  def render_arrow(self, content: rl.Rectangle) -> None:
+    """The hug arrow, drawn right after the camera picture so every other item of the driving screen draws over it."""
+    try:
       side = self.hug_side()
-      if side != CENTER and content is not None:
+      if not self.is_open and side != CENTER:
         self._draw_arrow(side, content)
+    except Exception:
+      pass
+
+  def render(self, rect: rl.Rectangle, content=None) -> None:  # the pull-down screen; content is unused (the arrow: render_arrow)
+    if not self.is_open:
       return
     rl.draw_rectangle_rec(rect, BACKGROUND)
     active_steering = steering()

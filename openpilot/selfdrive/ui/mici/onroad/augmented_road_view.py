@@ -127,6 +127,8 @@ class AugmentedRoadView(CameraView):
 
     # Render the base camera view
     super()._render(self._content_rect)
+    if self._hug_screen is not None and self._sidebar_widgets is not None:
+      self._hug_screen.render_arrow(self._content_rect)  # lowest layer: everything below draws over the arrow
 
     # Draw all UI overlays
     self._model_renderer.render(self._content_rect)

@@ -4,8 +4,9 @@ Copyright (c) 2021-, Haibin Wen, sunnypilot, and a number of other contributors.
 This file is part of sunnypilot and is licensed under the MIT License.
 See the LICENSE.md file in the root directory for more details.
 
-Sensors page, left of the road view (swipe right from it): a g-ball with the car's forward and sideways forces and the drive's
-peaks, GPS heading / height / satellites, cabin loudness, and a device panel. Values from motion_data.py; UI only.
+Sensors page, left of the road view (swipe right from it): GPS heading / height / satellites, cabin loudness, and a device panel;
+the g-ball pane (forward and sideways forces, the drive's peaks) is dormant while motion_data.G_METER_ENABLED is False.
+Values from motion_data.py; UI only.
 """
 import math
 import time
@@ -199,7 +200,7 @@ class _CompassTileRow(_TileRow):
 
 
 class MiciSensorsLayout(Scroller):
-  """Swipe page with the device's own sensors. The g-ball fills the first screen, the tiles and the device panel follow."""
+  """Swipe page with the device's own sensors: the tiles, then the device panel (the g-ball first, when G_METER_ENABLED)."""
 
   def __init__(self):
     height = gui_app.height
