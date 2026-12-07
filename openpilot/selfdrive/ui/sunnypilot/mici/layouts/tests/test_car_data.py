@@ -145,6 +145,21 @@ class TestCarData(unittest.TestCase):
     items = [_Obj(key=k) for k in ("odometer", "cabin", "battery_12v", "today", "extra")]
     assert keys(items) == ["today", "battery_12v", "cabin", "extra", "odometer"]
 
+  def test_wide_tile_takes_its_own_row(self):
+    a, b, c, d = (_Obj(key=k) for k in "abcd")
+    wide = _Obj(key="hv_battery", wide=True)
+    rows = self.mod.rows_of([a, b, c, wide, d])
+    assert [[i.key for i in r] for r in rows] == [["a", "b"], ["c"], ["hv_battery"], ["d"]]
+    assert [[i.key for i in r] for r in self.mod.rows_of([a, b, c, d])] == [["a", "b"], ["c", "d"]]
+
+  def test_hv_battery_tile(self):
+    assert self.mod.hv_text(248.0, 1.5) == "248 V   +1.5 A   +0.4 kW"
+    assert self.mod.hv_text(251.3, -40.0) == "251 V   -40.0 A   -10.1 kW"
+    assert self.mod.hv_text(248.0, None) == "248 V" and self.mod.hv_text(None, 3.0) == "--"
+    item = self.mod.hv_item([_Obj(key="diag_hv_v", value=248.0, valid=True), _Obj(key="diag_hv_a", value=1.5, valid=False)])
+    assert item.wide and item.valid and item.text == "248 V" and item.label == "HV battery"
+    assert self.mod.hv_item([]).text == "--" and not self.mod.hv_item([]).valid
+
   def test_order_with_missing_items(self):
     keys = lambda items: [i.key for i in self.mod.order_items(items)]  # noqa: E731
     assert keys([_Obj(key="odometer"), _Obj(key="battery_12v")]) == ["battery_12v", "odometer"]

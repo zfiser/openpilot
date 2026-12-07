@@ -33,6 +33,7 @@ GEARBOX_LABEL = "Engine / gearbox"
 CABIN_SOURCE = "diag_cabin"  # the cabin tile shows the climate ECU's cabin temperature (read once a minute, ECU data)
 LAST_USEFUL_KEY = "odometer"  # after everything else that is useful, before the experimental tiles
 EXPERIMENTAL_PREFIXES = ("watch_", "tire_")  # RawCanWatch tiles and tire guesses, always after the useful tiles
+STANDARD_KEYS = {key for key, _, _ in STANDARD_TILES}
 COLUMNS = 2  # tiles per row, the tile size is fixed and the page scrolls when there are more rows than fit
 TILE_COLOR = rl.Color(255, 255, 255, 18)
 LABEL_COLOR = rl.Color(255, 255, 255, 140)
@@ -145,7 +146,43 @@ def order_items(items: list) -> list:
 
 
 def rows_of(items: list, columns: int = COLUMNS) -> list[list]:
-  return [items[i:i + columns] for i in range(0, len(items), columns)]
+  """Tiles in rows of `columns`; a wide tile (attribute wide) takes a row of its own, at the full width."""
+  rows: list[list] = []
+  current: list = []
+  for item in items:
+    if getattr(item, "wide", False):
+      if current:
+        rows.append(current)
+        current = []
+      rows.append([item])
+    else:
+      current.append(item)
+      if len(current) == columns:
+        rows.append(current)
+        current = []
+  if current:
+    rows.append(current)
+  return rows
+
+
+HV_KEYS = ("diag_hv_v", "diag_hv_a")  # the HV battery tile: voltage and current from the hybrid ECU (read once a second on the page)
+
+
+def hv_text(volts: float | None, amps: float | None) -> str:
+  """'248 V   +12.3 A   +3.0 kW', '--' without a voltage. The sign is the ECU's (which way is charging: to be confirmed)."""
+  if volts is None:
+    return "--"
+  if amps is None:
+    return f"{volts:.0f} V"
+  return f"{volts:.0f} V   {amps:+.1f} A   {volts * amps / 1000.0:+.1f} kW"
+
+
+def hv_item(items: list):
+  """The wide HV battery tile, always on the page ('--' without data)."""
+  by_key = {i.key: i for i in items if i.key in HV_KEYS}
+  volts, amps = (float(by_key[k].value) if k in by_key and by_key[k].valid else None for k in HV_KEYS)
+  return SimpleNamespace(key="hv_battery", label="HV battery", value=volts or 0.0, unit="V", valid=volts is not None,
+                         text=hv_text(volts, amps), wide=True)
 
 
 FOCUS_PATH = "/dev/shm/car_data_focus"  # touched while the tiles are on screen: the car process then reads the 12 V current and
@@ -349,6 +386,8 @@ class _TileRow(Widget):
   def _render(self, rect: rl.Rectangle) -> None:
     pad = self._pad
     tile_w = (rect.width - pad * (COLUMNS + 1)) / COLUMNS
+    if len(self._items) == 1 and getattr(self._items[0], "wide", False):
+      tile_w = rect.width - pad * 2  # the whole row
     inner = pad * 1.2
     label_h = self._label_size * 1.3
     value_h = self._value_size * 1.2
@@ -409,6 +448,7 @@ class MiciCarDataLayout(Scroller):
                                alignment=TextAlignment.CENTER, alignment_vertical=TextAlignmentVertical.MIDDLE)
     self._rows: list[_TileRow] = []
     self._panel_rows: list[_PanelRow] = []
+    self._bottom_rows: list[_TileRow] = []  # the odometer, at the very bottom after the panels
     self._layout_key: tuple = ()
     self._label_cache: dict = {}
     self._has_items = False
@@ -441,26 +481,37 @@ class MiciCarDataLayout(Scroller):
     if cabin is not None:
       items = [*items, SimpleNamespace(key="cabin", label="Cabin", value=cabin.value, unit="C", valid=cabin.valid)]
     items = merge_gearbox(items)
+    hv_source = items  # the diag_hv_* values, before the diag items leave the tile list
     items = order_items(complete_items(merge_today([i for i in items if not i.key.startswith(DIAG_PREFIX)])))
     self._has_items = bool(items)
 
+    bottom = [i for i in items if i.key == LAST_USEFUL_KEY]  # the odometer goes under the panels
+    items = [i for i in items if i.key != LAST_USEFUL_KEY]
+    standard_count = sum(1 for i in items if i.key in STANDARD_KEYS)
+    items = [*items[:standard_count], hv_item(hv_source), *items[standard_count:]]  # the HV tile where the odometer was
     rows = rows_of(items)
+    bottom_rows = rows_of(bottom)
+    while len(self._bottom_rows) < len(bottom_rows):
+      self._bottom_rows.append(_TileRow(self._width, self._tile_height, self._pad, self._scale, self._label_cache))
+    del self._bottom_rows[len(bottom_rows):]
     while len(self._rows) < len(rows):
       self._rows.append(_TileRow(self._width, self._tile_height, self._pad, self._scale, self._label_cache))
     del self._rows[len(rows):]
     while len(self._panel_rows) < len(panels):
       self._panel_rows.append(_PanelRow(self._width, self._tile_height * 2 + self._pad, self._pad, self._scale))
     del self._panel_rows[len(panels):]
-    layout_key = (len(rows), len(panels))
+    layout_key = (len(rows), len(panels), len(bottom_rows))
     if layout_key != self._layout_key:  # rebuild the scroller only when the number of rows or panels changes
       self._layout_key = layout_key
       self._scroller.items.clear()
-      for widget in (*self._rows, *self._panel_rows):
+      for widget in (*self._rows, *self._panel_rows, *self._bottom_rows):
         self._scroller.add_widget(widget)
     for row, chunk in zip(self._rows, rows, strict=True):
       row.set_items(chunk)
     for row, panel in zip(self._panel_rows, panels, strict=True):
       row.set_panel(panel)
+    for row, chunk in zip(self._bottom_rows, bottom_rows, strict=True):
+      row.set_items(chunk)
 
   def _render(self, rect: rl.Rectangle) -> None:
     rl.draw_rectangle_rec(rect, rl.BLACK)
@@ -468,8 +519,8 @@ class MiciCarDataLayout(Scroller):
       self._empty.render(rect)
       return
     self._scroller.render(rect)
-    # the tiles are on screen: the page is in view (not mid-swipe away) and scrolled less than a tile row down
-    on_screen = abs(rect.x) < rect.width / 2 and self._scroller.scroll_panel.get_offset() > -self._tile_height
+    # the tiles are on screen: the page is in view (not mid-swipe away) and scrolled at most to the HV battery row (the third)
+    on_screen = abs(rect.x) < rect.width / 2 and self._scroller.scroll_panel.get_offset() > -(self._tile_height + self._pad) * 2
     if on_screen and time.monotonic() - self._focus_time >= FOCUS_TOUCH:
       self._focus_time = time.monotonic()
       touch_focus()

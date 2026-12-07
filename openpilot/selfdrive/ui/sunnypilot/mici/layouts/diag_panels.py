@@ -5,7 +5,7 @@ This file is part of sunnypilot and is licensed under the MIT License.
 See the LICENSE.md file in the root directory for more details.
 
 Group panels of the car data page for the values read from the car's ECUs once a minute (carData items "diag_*", see the
-Toyota diagnostic reader). One panel per group, each a full screen of the page: 12 V battery, tyres, hybrid battery,
+Toyota diagnostic reader). One panel per group, each a full screen of the page: tyres, 12 V battery, hybrid battery,
 drivetrain, climate. A panel shows when the car reports at least one of its values, and without car data as an empty panel
 (placeholder_items), so the page keeps its layout; a value it does not have (or not yet, or no longer) reads "--".
 """
@@ -83,10 +83,10 @@ def climate_panel(items: dict):
                          grid=None, pairs=[("A/C power", _fmt(_value(items, "diag_ac_power"), "kW", 1))])
 
 
-PANELS = (battery_12v_panel, tyres_panel, hybrid_battery_panel, drivetrain_panel, climate_panel)
+PANELS = (tyres_panel, battery_12v_panel, hybrid_battery_panel, drivetrain_panel, climate_panel)  # tyres first (user, 7 Dec)
 
 
-PLACEHOLDER_KEYS = ("diag_12v_v", "diag_tire_p_fl", HV_TEMPS[0], "diag_coolant", "diag_cabin")  # one per panel, in PANELS order
+PLACEHOLDER_KEYS = ("diag_tire_p_fl", "diag_12v_v", HV_TEMPS[0], "diag_coolant", "diag_cabin")  # one per panel, in PANELS order
 
 
 def placeholder_items() -> list:

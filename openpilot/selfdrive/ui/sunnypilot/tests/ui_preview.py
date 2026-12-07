@@ -113,6 +113,8 @@ def save_shots(out_dir: str, layout, pm: PubMaster, ui_state) -> None:
     if scenario[0] == "ECU data":  # each group panel of the car data page, scrolled to
       for n in range(1, 6):
         plan.append((scenario, idx, f"data_panel{n}", layout._car_data_layout))
+      plan.append((scenario, idx, "data_hv", layout._car_data_layout))  # the third row: the wide HV battery tile
+      plan.append((scenario, idx, "data_bottom", layout._car_data_layout))  # the odometer under the panels
       plan.append((scenario, idx, "hug_arrow_left", layout._car_onroad_layout))  # the oil line next to the left hug arrow
       plan.append((scenario, idx, "sensors", layout._sensors_layout))  # last in the plan: the g trail has the whole run
       plan.append((scenario, idx, "sensors_tiles", layout._sensors_layout))
@@ -158,6 +160,11 @@ def save_shots(out_dir: str, layout, pm: PubMaster, ui_state) -> None:
       n = int(page_name[-1]) - 1
       if n < len(data._panel_rows):
         data._scroller.scroll_to(data._panel_rows[n].rect.y - data._scroller.rect.y - data._pad)
+    if page_name in ("data_hv", "data_bottom") and wait == 60:
+      data = layout._car_data_layout
+      target = data._rows[2] if page_name == "data_hv" and len(data._rows) > 2 else (data._bottom_rows or [None])[0]
+      if target is not None:
+        data._scroller.scroll_to(target.rect.y - data._scroller.rect.y - data._pad)
     if wait % 10 == 0:  # the main layout scrolls back to the road view by itself, keep asking for the page
       layout._scroll_to(page)
     wait += 1
