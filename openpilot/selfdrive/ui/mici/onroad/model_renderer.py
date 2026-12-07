@@ -149,6 +149,7 @@ class ModelRenderer(Widget, ModelRendererSP):
     else:
       self._lead_vehicles = [LeadVehicle(), LeadVehicle()]
 
+    self.brake_line.draw(self, sm)  # fork: the stopping point on the road, see sunnypilot brake_line.py (never raises)
     self.radar_dot.draw(self, sm)  # fork: the radar lead, see sunnypilot radar_dot.py (never raises)
 
   def _update_raw_points(self, model):

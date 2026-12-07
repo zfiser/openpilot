@@ -10,6 +10,7 @@ from openpilot.selfdrive.ui.ui_state import UIStatus
 from openpilot.selfdrive.ui.sunnypilot.onroad.blendful import BlendfulRenderer
 from openpilot.selfdrive.ui.sunnypilot.onroad.rainbow_path import RainbowPath
 from openpilot.selfdrive.ui.sunnypilot.mici.onroad.radar_dot import RadarDot
+from openpilot.selfdrive.ui.sunnypilot.mici.onroad.brake_line import BrakeLine
 
 LANE_LINE_COLORS_SP = {
   UIStatus.LAT_ONLY: rl.Color(0, 255, 64, 255),
@@ -21,4 +22,5 @@ class ModelRendererSP:
   def __init__(self):
     self.rainbow_path = RainbowPath()
     self.blendful = BlendfulRenderer(rect_relative=True)
+    self.brake_line = BrakeLine(Params())  # line on the road at the stopping distance, drawn by the mici renderer
     self.radar_dot = RadarDot(Params())  # yellow dot where the radar has its lead, drawn by the mici renderer
