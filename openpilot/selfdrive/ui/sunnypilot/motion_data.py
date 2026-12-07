@@ -19,6 +19,8 @@ import numpy as np
 
 from openpilot.common.transformations.orientation import rot_from_euler
 
+G_METER_ENABLED = False  # dormant: the g-meter pane (g-ball, g values, peaks) is hidden, deviceMotion is not subscribed and no
+# g value is computed. All the g code stays; set True (and restart the UI) to bring it back. GPS / noise / device tiles are unaffected.
 G = 9.81
 SMOOTH_TAU = 0.3  # s, the g values on screen (deviceMotion comes at 20 Hz, a pothole should not show as a peak)
 NOISE_TAU = 1.0  # s, the cabin loudness
@@ -99,7 +101,7 @@ class MotionTracker:
       self.valid = False
       return
 
-    t = sm.logMonoTime.get("deviceMotion", 0)
+    t = sm.logMonoTime.get("deviceMotion", 0) if G_METER_ENABLED else 0
     if t and t != self._dm_time:
       dt = (t - self._dm_time) * 1e-9 if self._dm_time else 0.0
       self._dm_time = t
@@ -120,7 +122,7 @@ class MotionTracker:
           self.trail[b] = max(self.trail[b], size)
       else:
         self.valid = False
-    if now - self._dm_seen > STALE:
+    if not G_METER_ENABLED or now - self._dm_seen > STALE:
       self.valid = False
 
     t = sm.logMonoTime.get("soundPressure", 0)

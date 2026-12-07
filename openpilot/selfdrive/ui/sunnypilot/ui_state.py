@@ -11,6 +11,7 @@ from opendbc.car.structs import car
 from opendbc.sunnypilot.car.interfaces import has_bsm
 from openpilot.common.params import Params
 from openpilot.selfdrive.ui.sunnypilot.layouts.settings.display import OnroadBrightness
+from openpilot.selfdrive.ui.sunnypilot.motion_data import G_METER_ENABLED
 from openpilot.sunnypilot.models.helpers import ACTIVE_BUNDLE_KEYS, get_active_source
 from openpilot.sunnypilot.sunnylink.sunnylink_state import SunnylinkState
 from openpilot.system.ui.lib.application import gui_app
@@ -38,7 +39,8 @@ class UIStateSP:
       "modelManagerSP", "selfdriveStateSP", "longitudinalPlanSP", "backupManagerSP",
       "lateralTorqueParameters", "carStateSP", "liveMapDataSP", "carParamsSP", "lateralDelay",
       "peripheralState", "modelDataV2SP",
-      "deviceMotion", "soundPressure",  # the sensors page (g forces, cabin loudness: a number, no audio)
+      "soundPressure",  # the sensors page (cabin loudness: a number, no audio)
+      *(["deviceMotion"] if G_METER_ENABLED else []),  # g forces: dormant, see motion_data.G_METER_ENABLED
     ]
 
     self.sunnylink_state = SunnylinkState()

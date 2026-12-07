@@ -1,6 +1,7 @@
 import math
 from types import SimpleNamespace
 
+from openpilot.selfdrive.ui.sunnypilot import motion_data
 from openpilot.selfdrive.ui.sunnypilot.motion_data import (G, MotionTracker, car_g, compass_text, device_pairs, gps_values,
                                                            trail_bin)
 
@@ -42,7 +43,8 @@ def test_compass_and_bins():
   assert trail_bin(1, 0) == 0 and trail_bin(0, 1) == 9 and trail_bin(-1, 0) == 18 and trail_bin(0, -1) == 27
 
 
-def test_tracker_peaks_reset_and_stale():
+def test_tracker_peaks_reset_and_stale(monkeypatch):
+  monkeypatch.setattr(motion_data, "G_METER_ENABLED", True)
   sm, tr = FakeSM(), MotionTracker()
   tr.update(sm, True, 0.0)
   assert not tr.valid
@@ -59,7 +61,8 @@ def test_tracker_peaks_reset_and_stale():
   assert tr.peak_brake == 0.0  # a new drive starts fresh
 
 
-def test_tracker_ignores_slow_and_invalid_and_never_raises():
+def test_tracker_ignores_slow_and_invalid_and_never_raises(monkeypatch):
+  monkeypatch.setattr(motion_data, "G_METER_ENABLED", True)
   sm, tr = FakeSM(), MotionTracker()
   sm["carState"] = SimpleNamespace(vEgo=1.0)
   for i in range(10):
@@ -105,3 +108,12 @@ def test_gps_and_device_texts():
   pairs = dict(device_pairs(sm))
   assert pairs["CPU"] == "52°C" and "Exhaust air" not in pairs and "Modem" not in pairs and pairs["Power"] == "4.1 W"
   assert device_pairs({}) == []
+
+
+def test_g_meter_dormant_by_default():
+  assert motion_data.G_METER_ENABLED is False
+  sm, tr = FakeSM(), MotionTracker()
+  for i in range(40):
+    sm.motion(i * 0.05, -0.4, 0.1)
+    tr.update(sm, True, i * 0.05)
+  assert not tr.valid and tr.forward is None and tr.peak_brake == 0.0 and max(tr.trail) == 0.0

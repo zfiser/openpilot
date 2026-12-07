@@ -14,7 +14,7 @@ from types import SimpleNamespace
 import pyray as rl
 
 from openpilot.selfdrive.ui.ui_state import ui_state
-from openpilot.selfdrive.ui.sunnypilot.motion_data import MotionTracker, TRAIL_BINS, device_pairs, gps_values
+from openpilot.selfdrive.ui.sunnypilot.motion_data import G_METER_ENABLED, MotionTracker, TRAIL_BINS, device_pairs, gps_values
 from openpilot.selfdrive.ui.sunnypilot.mici.layouts.car_data import (GREEN, LABEL_COLOR, PAD_RATIO, RED, REFERENCE_HEIGHT,
                                                                       TILE_COLOR, VALUE_COLOR, _PanelRow, _TileRow, rows_of)
 from openpilot.system.ui.lib.application import FontWeight, gui_app
@@ -209,13 +209,15 @@ class MiciSensorsLayout(Scroller):
     self._tile_height = (height - 3 * self._pad) / 2
     super().__init__(horizontal=False, spacing=int(self._pad), pad=int(self._pad), scroll_indicator=False, edge_shadows=False)
     self.tracker = MotionTracker()
-    self._gmeter = _GMeterRow(self._width, self._tile_height * 2 + self._pad, self._pad, self._scale, self.tracker)
+    self._gmeter = (_GMeterRow(self._width, self._tile_height * 2 + self._pad, self._pad, self._scale, self.tracker)
+                    if G_METER_ENABLED else None)  # dormant while G_METER_ENABLED is False (motion_data.py)
     self._label_cache: dict = {}
     self._rows = [_CompassTileRow(self._width, self._tile_height, self._pad, self._scale, self._label_cache),
                   _TileRow(self._width, self._tile_height, self._pad, self._scale, self._label_cache)]
     self._device = _PanelRow(self._width, self._tile_height * 2 + self._pad, self._pad, self._scale)
     for widget in (self._gmeter, *self._rows, self._device):
-      self._scroller.add_widget(widget)
+      if widget is not None:
+        self._scroller.add_widget(widget)
 
   def tick(self) -> None:
     """Every UI frame, from the main layout (also while the page is hidden): keeps the drive's peaks."""
