@@ -59,6 +59,7 @@ SCENARIOS = {
 SCENARIOS["lane_turn"] = ("lateral only, lane turn (small indicator, no alert)", False, False, False,
                           [("odometer", "Odometer", 54321.0, "km", True), ("rpm", "Engine RPM", 1800.0, "rpm", True)], 0.9, True,
                           "Turning Right")
+SCENARIOS["no_car_data"] = ("no car data (car off / disconnected)", False, False, False, [], 0.9, False)  # empty panels
 SCENARIOS["ecu_data"] = ("ECU data", True, False, False, DIAG_ITEMS, 0.9, True)  # steering (lateral only): the hug arrow can show
 
 # radar marker shapes on the same road: far (the recorded car at 69 m) and close (8 m, closing 3 m/s: orange, decimal distance)
@@ -106,6 +107,9 @@ def save_shots(out_dir: str, layout, pm: PubMaster, ui_state) -> None:
     pages = (("road", layout._car_onroad_layout),) if len(scenario) > 9 else (("road", layout._car_onroad_layout), ("data", layout._car_data_layout))
     for page_name, page in pages:
       plan.append((scenario, idx, page_name, page))
+    if scenario[0].startswith("no car data"):  # the empty panels after the tiles
+      for n in range(1, 6):
+        plan.append((scenario, idx, f"data_panel{n}", layout._car_data_layout))
     if scenario[0] == "ECU data":  # each group panel of the car data page, scrolled to
       for n in range(1, 6):
         plan.append((scenario, idx, f"data_panel{n}", layout._car_data_layout))

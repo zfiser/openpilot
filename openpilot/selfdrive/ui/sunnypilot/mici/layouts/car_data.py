@@ -18,7 +18,7 @@ from openpilot.system.ui.lib.text_measure import measure_text_cached
 from openpilot.system.ui.widgets import Widget
 from openpilot.system.ui.widgets.label import UnifiedLabel
 from openpilot.system.ui.widgets.scroller import Scroller
-from openpilot.selfdrive.ui.sunnypilot.mici.layouts.diag_panels import PREFIX as DIAG_PREFIX, build_panels
+from openpilot.selfdrive.ui.sunnypilot.mici.layouts.diag_panels import PREFIX as DIAG_PREFIX, build_panels, placeholder_items
 
 CAR_DATA_TIMEOUT = 15  # seconds without touching the page before the screen goes back, used while the global timeout is on its default
 ONE_DECIMAL_KEYS: set[str] = set()  # keys shown with one decimal place, none: the odometer only counts whole units
@@ -426,7 +426,10 @@ class MiciCarDataLayout(Scroller):
     return self._stored
 
   def _update_state(self) -> None:
-    items = get_items(ui_state.sm) or self._stored_items()
+    live = get_items(ui_state.sm)
+    items = live or self._stored_items()
+    if not live:  # no car data (car off or disconnected): the ECU panels still show, empty, so the page keeps its layout
+      items = [*items, *placeholder_items()]
     if (battery := voltage_item(ui_state.sm)) is not None:
       items = [*items, battery]
     panels = build_panels(items)  # the values read from the ECUs, one full-screen panel per group after the tiles

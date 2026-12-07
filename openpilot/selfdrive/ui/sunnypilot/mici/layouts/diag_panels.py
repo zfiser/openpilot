@@ -6,8 +6,8 @@ See the LICENSE.md file in the root directory for more details.
 
 Group panels of the car data page for the values read from the car's ECUs once a minute (carData items "diag_*", see the
 Toyota diagnostic reader). One panel per group, each a full screen of the page: 12 V battery, tyres, hybrid battery,
-drivetrain, climate. A panel shows only when the car reports at least one of its values; a value it does not have (or not
-yet, or no longer) reads "--".
+drivetrain, climate. A panel shows when the car reports at least one of its values, and without car data as an empty panel
+(placeholder_items), so the page keeps its layout; a value it does not have (or not yet, or no longer) reads "--".
 """
 from types import SimpleNamespace
 
@@ -84,6 +84,14 @@ def climate_panel(items: dict):
 
 
 PANELS = (battery_12v_panel, tyres_panel, hybrid_battery_panel, drivetrain_panel, climate_panel)
+
+
+PLACEHOLDER_KEYS = ("diag_12v_v", "diag_tire_p_fl", HV_TEMPS[0], "diag_coolant", "diag_cabin")  # one per panel, in PANELS order
+
+
+def placeholder_items() -> list:
+  """Empty (invalid) items that make every panel show with '--', for the page without car data (car off or disconnected)."""
+  return [SimpleNamespace(key=k, label="", value=0.0, unit="", valid=False) for k in PLACEHOLDER_KEYS]
 
 
 def build_panels(items: list) -> list:
