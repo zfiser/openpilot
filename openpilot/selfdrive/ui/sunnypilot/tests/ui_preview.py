@@ -56,6 +56,9 @@ SCENARIOS = {
                             None, "road"),
 }
 
+SCENARIOS["lane_turn"] = ("lateral only, lane turn (small indicator, no alert)", False, False, False,
+                          [("odometer", "Odometer", 54321.0, "km", True), ("rpm", "Engine RPM", 1800.0, "rpm", True)], 0.9, True,
+                          "Turning Right")
 SCENARIOS["ecu_data"] = ("ECU data", True, False, False, DIAG_ITEMS, 0.9, True)  # steering (lateral only): the hug arrow can show
 
 # radar marker shapes on the same road: far (the recorded car at 69 m) and close (8 m, closing 3 m/s: orange, decimal distance)

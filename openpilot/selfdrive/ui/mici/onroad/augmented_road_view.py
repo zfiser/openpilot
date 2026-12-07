@@ -22,6 +22,7 @@ if gui_app.sunnypilot_ui():
   from openpilot.selfdrive.ui.sunnypilot.mici.onroad.hud_renderer import HudRendererSP as HudRenderer
   from openpilot.selfdrive.ui.sunnypilot.mici.onroad.sidebar_widgets import MiciSidebarWidgets
   from openpilot.selfdrive.ui.sunnypilot.mici.onroad.hug_screen import HugScreen
+  from openpilot.selfdrive.ui.sunnypilot.mici.onroad import compact_alerts
   from openpilot.selfdrive.ui.sunnypilot.ui_state import OnroadTimerStatus
 
 OpState = log.SelfdriveState.OpenpilotState
@@ -148,10 +149,15 @@ class AugmentedRoadView(CameraView):
     self._long_indicator.render(self._content_rect)
 
     self._hud_renderer.set_can_draw_top_icons(alert_to_render is None)
+    if self._sidebar_widgets is not None:  # fork: the lane-change strip leaves room for the rpm / oil / height lines under it
+      strip = alert_to_render is not None and compact_alerts.is_strip(alert_to_render.alert_type)
+      self._hud_renderer.set_strip_offset(compact_alerts.STRIP_HEIGHT if strip else 0)
     self._hud_renderer.set_wheel_critical_icon(alert_to_render is not None and not not_animating_out and
                                                alert_to_render.visual_alert == car.CarControl.HUDControl.VisualAlert.steerRequired)
     self._alert_renderer.render(self._content_rect)
     self._hud_renderer.render(self._content_rect)
+    if self._sidebar_widgets is not None:
+      compact_alerts.draw_turn_pill(self._content_rect, self._alert_renderer.turn_side)  # fork: the lane turn indicator
 
     # Draw fake rounded border
     rl.draw_rectangle_rounded_lines_ex(self._content_rect, 0.2 * 1.02, 10, 50, rl.BLACK)

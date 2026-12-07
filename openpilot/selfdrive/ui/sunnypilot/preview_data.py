@@ -31,6 +31,8 @@ DIAG_ITEMS = [("rpm", "Engine RPM", 1850.0, "rpm", True), ("engine_temp", "Engin
               *[(f"diag_tire_t_{w}", w, t, "C", True) for w, t in (("fl", 13.0), ("fr", 13.0), ("rl", 14.0), ("rr", 13.0))]]
 
 
+ALERT_TYPES = {"Changing Lanes": "laneChange/warning", "Turning Right": "laneTurnRight/warning"}
+
 def animate_item(item, t: float):
   """Make the fake car data move a little so the page looks alive, odometer counts up, the rest wobbles."""
   key, label, value, unit, valid = item
@@ -97,6 +99,11 @@ def build_state(scenario, t: float | None = None, network_type=log.DeviceState.N
     ss.selfdriveState.alertText1 = alert_text
     ss.selfdriveState.alertSize = log.SelfdriveState.AlertSize.mid
     ss.selfdriveState.alertStatus = log.SelfdriveState.AlertStatus.userPrompt
+    alert_type = ALERT_TYPES.get(alert_text)  # the compact alerts (compact_alerts.py) are picked by type, like on the car
+    if alert_type:
+      ss.selfdriveState.alertType = alert_type
+      ss.selfdriveState.alertSize = log.SelfdriveState.AlertSize.small
+      ss.selfdriveState.alertStatus = log.SelfdriveState.AlertStatus.normal
   msgs.append(ss)
 
   ssp = messaging.new_message('selfdriveStateSP')
@@ -129,6 +136,7 @@ def build_state(scenario, t: float | None = None, network_type=log.DeviceState.N
   car.carState.vEgo = ROAD["vEgo"] if road else (20.0 if moving else 0.0)
   car.carState.standstill = not moving
   car.carState.steeringAngleDeg = steering_angle
+  car.carState.rightBlinker = alert_text in ("Changing Lanes", "Turning Right")  # the side of the compact alerts' arrow
   car.carState.cruiseState.available = True
   car.carState.cruiseState.enabled = enabled
   car.carState.cruiseState.speed = 27.0

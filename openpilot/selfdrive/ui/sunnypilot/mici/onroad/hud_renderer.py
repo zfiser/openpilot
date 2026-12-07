@@ -45,6 +45,7 @@ class HudRendererSP(HudRenderer):
     self._height_text: str | None = None  # "312 m", GPS height above the WGS84 ellipsoid, like the sensors page
     self._options = display_options.DisplayOptions(ui_state.params)
     self._sp_engaged: bool = False
+    self._strip_offset = 0  # px, the lane-change strip at the top: the rpm / oil / height lines start under it
 
   def _update_state(self) -> None:
     super()._update_state()
@@ -74,6 +75,9 @@ class HudRendererSP(HudRenderer):
       self._chestnut_fade_time = rl.get_time() if sp_engaged else 0
     self._sp_engaged = sp_engaged
 
+  def set_strip_offset(self, offset: int) -> None:
+    self._strip_offset = offset
+
   def _render(self, rect: rl.Rectangle) -> None:
     super()._render(rect)
     self.blind_spot_indicators.render(rect)
@@ -83,10 +87,10 @@ class HudRendererSP(HudRenderer):
     """Engine RPM, top left, the engine oil temperature on the next line and the GPS height under it. A missing value leaves
     its line out (the lines below move up). Not drawn while an alert is on screen (changing lane, pay attention and so on),
     as the alert uses the same place. The hug arrow is drawn under all of this."""
-    if (self._rpm_text is None and self._oil_text is None and self._height_text is None) or not self._can_draw_top_icons:
+    if (self._rpm_text is None and self._oil_text is None and self._height_text is None) or not (self._can_draw_top_icons or self._strip_offset):
       return
     # the number starts at the left margin, the unit follows on its right and its bottom lines up with the number
-    pos = rl.Vector2(rect.x + RPM_LEFT_OFFSET, rect.y + RPM_TOP_OFFSET)
+    pos = rl.Vector2(rect.x + RPM_LEFT_OFFSET, rect.y + RPM_TOP_OFFSET + self._strip_offset)
     number_h = measure_text_cached(self._rpm_font, "0", RPM_FONT_SIZE).y
     parts = []
     y = pos.y

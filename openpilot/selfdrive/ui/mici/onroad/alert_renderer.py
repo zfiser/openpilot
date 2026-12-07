@@ -15,6 +15,7 @@ from openpilot.system.ui.widgets import Widget
 from openpilot.system.ui.widgets.label import UnifiedLabel
 
 from openpilot.selfdrive.ui.sunnypilot.onroad.speed_limit import SpeedLimitAlertRenderer
+from openpilot.selfdrive.ui.sunnypilot.mici.onroad import compact_alerts
 
 AlertSize = log.SelfdriveState.AlertSize
 AlertStatus = log.SelfdriveState.AlertStatus
@@ -112,6 +113,8 @@ class AlertRenderer(Widget, SpeedLimitAlertRenderer):
     self._turn_signal_timer = 0.0
     self._turn_signal_alpha_filter = FirstOrderFilter(0.0, 0.3, 1 / gui_app.target_fps)
     self._last_icon_side: IconSide | None = None
+    self.turn_side = 0  # fork: -1 / 1 while a lane turn alert is current (drawn as a small indicator, not as an alert)
+    self._strip_font = gui_app.font(FontWeight.MEDIUM)
 
     self._load_icons()
 
@@ -124,6 +127,7 @@ class AlertRenderer(Widget, SpeedLimitAlertRenderer):
   def get_alert(self, sm: messaging.SubMaster) -> Alert | None:
     """Generate the current alert based on selfdrive state."""
     ss = sm['selfdriveState']
+    self.turn_side = 0
 
     # Check if selfdriveState messages have stopped arriving
     if not sm.updated['selfdriveState']:
@@ -146,6 +150,11 @@ class AlertRenderer(Widget, SpeedLimitAlertRenderer):
     # No alert if size is none
     if ss.alertSize == 0:
       return None
+
+    if gui_app.sunnypilot_ui():  # fork: the lane turn is a small indicator (compact_alerts), not an alert
+      self.turn_side = compact_alerts.turn_side_of(ss.alertType)
+      if self.turn_side:
+        return None
 
     # Return current alert
     ret = Alert(text1=ss.alertText1, text2=ss.alertText2, size=ss.alertSize.raw, status=ss.alertStatus.raw,
@@ -241,6 +250,11 @@ class AlertRenderer(Widget, SpeedLimitAlertRenderer):
       else:
         self._prev_alert = None
         return False
+
+    if gui_app.sunnypilot_ui() and compact_alerts.is_strip(alert.alert_type):  # fork: the thin lane-change strip
+      compact_alerts.draw_strip(self._rect, self._strip_font, alert.text1, compact_alerts.lane_change_side(ui_state.sm),
+                                self._alpha_filter.x)
+      return True
 
     self._draw_background(alert)
 
