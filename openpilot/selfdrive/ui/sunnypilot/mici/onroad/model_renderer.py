@@ -17,6 +17,8 @@ LANE_LINE_COLORS_SP = {
   UIStatus.LONG_ONLY: rl.Color(0, 255, 64, 255),
 }
 
+ROAD_EDGE_COLOR_SP = rl.Color(255, 90, 70, 255)  # road edges reddish (stock: white); the alpha still follows the model confidence
+
 
 class ModelRendererSP:
   def __init__(self):

@@ -14,7 +14,7 @@ from openpilot.system.ui.lib.application import gui_app
 from openpilot.system.ui.lib.shader_polygon import draw_polygon, Gradient
 from openpilot.system.ui.widgets import Widget
 
-from openpilot.selfdrive.ui.sunnypilot.mici.onroad.model_renderer import LANE_LINE_COLORS_SP, ModelRendererSP
+from openpilot.selfdrive.ui.sunnypilot.mici.onroad.model_renderer import LANE_LINE_COLORS_SP, ROAD_EDGE_COLOR_SP, ModelRendererSP
 
 CLIP_MARGIN = 500
 MIN_DRAW_DISTANCE = 10.0
@@ -320,7 +320,10 @@ class ModelRenderer(Widget, ModelRendererSP):
         continue
 
       # if closest lane lines are not confident, make road edges green
-      color = self._get_ll_color(float(1.0 - self._road_edge_stds[i]), float(self._lane_line_probs[i + 1]) < 0.25, i == 0)
+      adjacent = float(self._lane_line_probs[i + 1]) < 0.25
+      color = self._get_ll_color(float(1.0 - self._road_edge_stds[i]), adjacent, i == 0)
+      if gui_app.sunnypilot_ui() and not adjacent and ui_state.status != UIStatus.DISENGAGED:  # fork: reddish road edges
+        color = rl.Color(ROAD_EDGE_COLOR_SP.r, ROAD_EDGE_COLOR_SP.g, ROAD_EDGE_COLOR_SP.b, color.a)
       draw_polygon(self._rect, road_edge.projected_points + offset, color)
 
   def _draw_path(self):
