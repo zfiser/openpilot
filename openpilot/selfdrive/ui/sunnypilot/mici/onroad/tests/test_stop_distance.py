@@ -27,15 +27,38 @@ def test_text():
   assert stop_distance_text({}, 5, True) is None  # never raises
 
 
+def test_needed_gap():
+  from openpilot.selfdrive.ui.sunnypilot.mici.onroad.stop_distance import needed_gap
+  v = 25.0  # 90 km/h
+  assert needed_gap(v, 0.0) == 25.0 and needed_gap(v, None) == 25.0  # same speed: only the reaction distance (1 s)
+  assert needed_gap(v, 3.0) == 25.0  # pulling away: still the reaction distance
+  assert math.isclose(needed_gap(v, -5.0), 25.0 + (625.0 - 400.0) / 14.0)  # closing at 5 m/s: 41 m
+  assert math.isclose(needed_gap(v, -25.0), 25.0 + 625.0 / 14.0)  # a stopped car: the full stopping distance
+  assert math.isclose(needed_gap(v, -40.0), 25.0 + 625.0 / 14.0)  # radar noise past standstill counts as stopped
+  assert needed_gap(v, float("nan")) == 25.0
+
+
 def test_gap_level():
   from openpilot.selfdrive.ui.sunnypilot.mici.onroad.stop_distance import GREEN, ORANGE, RED, gap_level
-  v = 25.0  # 90 km/h: reaction 25 m, stopping 70 m
-  assert gap_level(v, None) is None
-  assert gap_level(v, 80.0) == GREEN
-  assert gap_level(v, 50.0) == ORANGE  # 2 s behind: shorter than the stopping distance
-  assert gap_level(v, 20.0) == RED  # closer than 1 s
+  v = 25.0  # 90 km/h, same speed: red under 25 m (1 s), orange 25-37.5 m, green beyond
+  assert gap_level(v, None) is None and gap_level(v, float("nan")) is None
+  assert gap_level(v, 42.0, 0.0) == GREEN  # 1.7 s behind, the usual following gap
+  assert gap_level(v, 30.0, 0.0) == ORANGE
+  assert gap_level(v, 20.0, 0.0) == RED
+  assert gap_level(v, 42.0, -5.0) == ORANGE  # the same gap while closing in at 5 m/s (needs 41 m)
+  assert gap_level(v, 60.0, -25.0) == RED  # a stopped car 60 m ahead at 90 km/h (needs 70 m)
   # hysteresis: back to a better colour only 2 m past the line, worse at once
-  assert gap_level(v, 70.5, prev=ORANGE) == ORANGE and gap_level(v, 72.5, prev=ORANGE) == GREEN
-  assert gap_level(v, 26.0, prev=RED) == RED and gap_level(v, 27.5, prev=RED) == ORANGE
-  assert gap_level(v, 69.0, prev=GREEN) == ORANGE
-  assert gap_level(v, float("nan")) is None
+  assert gap_level(v, 38.5, 0.0, prev=ORANGE) == ORANGE and gap_level(v, 40.0, 0.0, prev=ORANGE) == GREEN
+  assert gap_level(v, 26.0, 0.0, prev=RED) == RED and gap_level(v, 27.5, 0.0, prev=RED) == ORANGE
+  assert gap_level(v, 37.0, 0.0, prev=GREEN) == ORANGE
+
+
+def test_lead_rel_speed():
+  from openpilot.selfdrive.ui.sunnypilot.mici.onroad.stop_distance import lead_rel_speed
+  item = SimpleNamespace(key="radar_rel_speed", value=-2.5, valid=True)
+  sm = {"carStateSP": SimpleNamespace(carData=[item])}
+  sm = type("SM", (dict,), {})(sm)
+  sm.recv_frame = {"carStateSP": 10}
+  assert lead_rel_speed(sm, 5) == -2.5 and lead_rel_speed(sm, 20) is None
+  item.valid = False
+  assert lead_rel_speed(sm, 5) is None and lead_rel_speed({}, 5) is None

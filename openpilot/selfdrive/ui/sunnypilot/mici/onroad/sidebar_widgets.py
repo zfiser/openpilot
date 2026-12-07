@@ -13,7 +13,8 @@ from openpilot.selfdrive.ui.sunnypilot.mici.onroad import display_options
 from openpilot.selfdrive.ui.sunnypilot.mici.onroad.brake_indicator import friction_braking
 from openpilot.selfdrive.ui.sunnypilot.mici.onroad.gps_speed import gps_speed
 from openpilot.selfdrive.ui.sunnypilot.mici.onroad.lead_distance import CLOSING, OPENING, DistanceText, LeadTrend, lead_distance
-from openpilot.selfdrive.ui.sunnypilot.mici.onroad.stop_distance import GREEN, ORANGE, RED, gap_level, moving_speed, stop_distance_text
+from openpilot.selfdrive.ui.sunnypilot.mici.onroad.stop_distance import (GREEN, ORANGE, RED, gap_level, lead_rel_speed, moving_speed,
+                                                                         stop_distance_text)
 from openpilot.selfdrive.ui.ui_state import ui_state
 from openpilot.system.ui.lib.application import FontWeight, gui_app
 from openpilot.system.ui.lib.text_measure import measure_text_cached
@@ -88,9 +89,10 @@ class MiciSidebarWidgets(Widget):
     if text is None:
       return
     number = text.split(" ")[0]
-    # green / orange / red against the radar gap to the car ahead, white without one (stop_distance.gap_level)
+    # green / orange / red: the radar gap against the gap needed behind a braking car ahead, white without one (stop_distance)
     self._stop_level = gap_level(moving_speed(ui_state.sm, ui_state.started_frame) or 0.0,
-                                 lead_distance(ui_state.sm, ui_state.started_frame), self._stop_level)
+                                 lead_distance(ui_state.sm, ui_state.started_frame),
+                                 lead_rel_speed(ui_state.sm, ui_state.started_frame), self._stop_level)
     color = STOP_COLORS.get(self._stop_level, WHITE)
     font = self._speed_font
     speed_h = measure_text_cached(font, "0", SPEED_FONT_SIZE).y

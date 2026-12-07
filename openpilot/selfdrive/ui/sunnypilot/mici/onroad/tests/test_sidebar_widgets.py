@@ -71,7 +71,8 @@ def _load_sidebar():
       lead_distance=mock.MagicMock(return_value=None)),
     "openpilot.selfdrive.ui.sunnypilot.mici.onroad.stop_distance": _stub_module(
       "openpilot.selfdrive.ui.sunnypilot.mici.onroad.stop_distance", stop_distance_text=mock.MagicMock(return_value=None),
-      GREEN="green", ORANGE="orange", RED="red", gap_level=mock.MagicMock(return_value=None), moving_speed=mock.MagicMock(return_value=None)),
+      GREEN="green", ORANGE="orange", RED="red", gap_level=mock.MagicMock(return_value=None), lead_rel_speed=mock.MagicMock(return_value=None),
+      moving_speed=mock.MagicMock(return_value=None)),
     "openpilot.selfdrive.ui.sunnypilot": _stub_module("openpilot.selfdrive.ui.sunnypilot"),
     "openpilot.selfdrive.ui.sunnypilot.mici": _stub_module("openpilot.selfdrive.ui.sunnypilot.mici"),
     "openpilot.selfdrive.ui.sunnypilot.mici.onroad": _stub_module("openpilot.selfdrive.ui.sunnypilot.mici.onroad"),
