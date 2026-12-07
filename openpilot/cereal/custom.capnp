@@ -365,6 +365,10 @@ struct OnroadEventSP @0xda96579883444c35 {
     closingCollision @28;  # fork: closing in fast on the car ahead (closing_warning.py)
     closingDistracted @29;  # fork: closing in while the driver camera reports not looking
     closingAppeared @30;  # fork: a car appeared ahead (the road was clear) while the driver looked away
+    laneEndLeft @31;  # fork: the own lane ends, merge left (lane_end_warning.py)
+    laneEndRight @32;  # fork: the own lane ends, merge right
+    laneEndCarLeft @33;  # fork: the own lane ends and the blind spot sensor reports a car on the left
+    laneEndCarRight @34;  # fork: the same on the right
   }
 }
 

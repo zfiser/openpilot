@@ -301,4 +301,37 @@ EVENTS_SP: dict[int, dict[str, Alert | AlertCallbackType]] = {
       AlertStatus.userPrompt, AlertSize.small,
       Priority.MID, VisualAlert.none, log.SelfdriveState.AudibleAlert.preAlert, 3.),  # pre_alert.wav, not in the car enum
   },
+
+  # the own lane ends beside the car (lane_end_warning.py): signal, and look; urgent with a car in the blind spot
+  EventNameSP.laneEndLeft: {
+    ET.PERMANENT: Alert(
+      "Lane ends",
+      "merge left",
+      AlertStatus.userPrompt, AlertSize.small,
+      Priority.MID, VisualAlert.none, AudibleAlert.prompt, 3.),
+  },
+
+  EventNameSP.laneEndRight: {
+    ET.PERMANENT: Alert(
+      "Lane ends",
+      "merge right",
+      AlertStatus.userPrompt, AlertSize.small,
+      Priority.MID, VisualAlert.none, AudibleAlert.prompt, 3.),
+  },
+
+  EventNameSP.laneEndCarLeft: {
+    ET.PERMANENT: Alert(
+      "CAR ON THE LEFT",
+      "lane ends",
+      AlertStatus.critical, AlertSize.mid,
+      Priority.HIGH, VisualAlert.none, AudibleAlert.warningSoft, 3.),
+  },
+
+  EventNameSP.laneEndCarRight: {
+    ET.PERMANENT: Alert(
+      "CAR ON THE RIGHT",
+      "lane ends",
+      AlertStatus.critical, AlertSize.mid,
+      Priority.HIGH, VisualAlert.none, AudibleAlert.warningSoft, 3.),
+  },
 }

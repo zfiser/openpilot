@@ -33,6 +33,8 @@ from openpilot.sunnypilot.selfdrive.car.intelligent_cruise_button_management.con
 from openpilot.sunnypilot.selfdrive.selfdrived.button_state_tracker import ButtonStateTracker
 from openpilot.sunnypilot.selfdrive.selfdrived.events import EventsSP
 from openpilot.sunnypilot.selfdrive.selfdrived.fun_odometer import FUN, FAR, NEAR, odometer_from
+from openpilot.sunnypilot.selfdrive.selfdrived.lane_end_warning import LaneEndWarning, lane_view, ENDING as LANE_ENDING, \
+  ENDING_CAR as LANE_ENDING_CAR, LEFT as LANE_END_LEFT
 from openpilot.sunnypilot.selfdrive.selfdrived.closing_warning import ClosingWarning, COLLISION as CLOSING_COLLISION, \
   DISTRACTED as CLOSING_DISTRACTED, APPEARED as CLOSING_APPEARED, radar_distance, radar_lead, looking_away as closing_looking_away
 
@@ -121,6 +123,7 @@ class SelfdriveD:
     self.is_ldw_enabled = self.params.get_bool("IsLdwEnabled")
     self.disengage_on_accelerator = self.params.get_bool("DisengageOnAccelerator")
     self.closing_warning = ClosingWarning()  # fork: chime when closing in on the car ahead, see closing_warning.py
+    self.lane_end_warning = LaneEndWarning()  # fork: the own lane ends beside the car, see lane_end_warning.py
     self.closing_warning_on = True
     self.closing_warning_raw_radar = True  # the ClosingWarningRawRadar setting
 
@@ -320,6 +323,22 @@ class SelfdriveD:
             self.events_sp.add(custom.OnroadEventSP.EventName.closingDistracted)
           elif kind == CLOSING_APPEARED:
             self.events_sp.add(custom.OnroadEventSP.EventName.closingAppeared)
+      except Exception:
+        pass
+
+      try:  # fork: lane ending warning, alert only, must never disturb the alerts
+        if self.sm.updated['modelV2']:
+          model = self.sm['modelV2']
+          changing = model.meta.laneChangeState in (LaneChangeState.laneChangeStarting, LaneChangeState.laneChangeFinishing)
+          kind = self.lane_end_warning.update(lane_view(model), CS.vEgo, CS.leftBlinker, CS.rightBlinker, CS.leftBlindspot,
+                                              CS.rightBlindspot, changing, 0.05)
+          if kind is not None:
+            left = self.lane_end_warning.side == LANE_END_LEFT
+            names = custom.OnroadEventSP.EventName
+            if kind == LANE_ENDING_CAR:
+              self.events_sp.add(names.laneEndCarLeft if left else names.laneEndCarRight)
+            elif kind == LANE_ENDING:
+              self.events_sp.add(names.laneEndLeft if left else names.laneEndRight)
       except Exception:
         pass
 
