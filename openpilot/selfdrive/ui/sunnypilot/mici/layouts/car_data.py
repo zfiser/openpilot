@@ -177,12 +177,23 @@ def hv_text(volts: float | None, amps: float | None) -> str:
   return f"{volts:.0f} V   {amps:+.1f} A   {volts * amps / 1000.0:+.1f} kW"
 
 
+HV_IDLE_A = 2.0  # A, a smaller HV current is white (the car in READY draws about 1-2 A, probe 24 Nov)
+
+
+def hv_flow(amps: float | None) -> str | None:
+  """'charging' / 'discharging' / None from the HV current. A guess until a drive confirms it (7 Dec): Toyota's diagnostic sign
+  is positive out of the battery, and parked in READY it read +1.1 / +1.5 A (a small load)."""
+  if amps is None or abs(amps) < HV_IDLE_A:
+    return None
+  return "discharging" if amps > 0 else "charging"
+
+
 def hv_item(items: list):
   """The wide HV battery tile, always on the page ('--' without data)."""
   by_key = {i.key: i for i in items if i.key in HV_KEYS}
   volts, amps = (float(by_key[k].value) if k in by_key and by_key[k].valid else None for k in HV_KEYS)
   return SimpleNamespace(key="hv_battery", label="HV battery", value=volts or 0.0, unit="V", valid=volts is not None,
-                         text=hv_text(volts, amps), wide=True)
+                         text=hv_text(volts, amps), wide=True, flow=hv_flow(amps))
 
 
 FOCUS_PATH = "/dev/shm/car_data_focus"  # touched while the tiles are on screen: the car process then reads the 12 V current and
@@ -419,6 +430,8 @@ class _TileRow(Widget):
         size -= 1
       value.set_text(text)
       value.set_font_size(size)
+      flow = getattr(item, "flow", None)  # the HV battery: green charging, red discharging (as the 12 V current), else white
+      value.set_text_color(CHARGING_COLOR if flow == "charging" else DRAINING_COLOR if flow == "discharging" else VALUE_COLOR)
       label.render(rl.Rectangle(tile.x + inner, tile.y + top, tile.width - inner * 2, label_h))
       value_y = tile.y + top + label_h
       value.render(rl.Rectangle(tile.x + inner, value_y, tile.width - inner * 2, tile.y + tile.height - value_y))

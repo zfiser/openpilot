@@ -159,6 +159,8 @@ class TestCarData(unittest.TestCase):
     item = self.mod.hv_item([_Obj(key="diag_hv_v", value=248.0, valid=True), _Obj(key="diag_hv_a", value=1.5, valid=False)])
     assert item.wide and item.valid and item.text == "248 V" and item.label == "HV battery"
     assert self.mod.hv_item([]).text == "--" and not self.mod.hv_item([]).valid
+    assert self.mod.hv_flow(-30.0) == "charging" and self.mod.hv_flow(25.0) == "discharging"
+    assert self.mod.hv_flow(1.5) is None and self.mod.hv_flow(None) is None  # parked in READY: white
 
   def test_order_with_missing_items(self):
     keys = lambda items: [i.key for i in self.mod.order_items(items)]  # noqa: E731
