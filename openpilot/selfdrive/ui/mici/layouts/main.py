@@ -150,7 +150,10 @@ class MiciMainLayout(Scroller):
     # When car leaves standstill, pop nav stack and scroll to onroad
     CS = ui_state.sm["carState"]
     if not CS.standstill and self._prev_standstill:
-      gui_app.pop_widgets_to(self, lambda: self._scroll_to(self._onroad_layout))
+      if self._car_data_in_view:  # fork: the car data / sensors page stays for its timeout, counted from moving off
+        device.set_override_interactive_timeout(page_timeout(ui_state.custom_interactive_timeout))
+      else:
+        gui_app.pop_widgets_to(self, lambda: self._scroll_to(self._onroad_layout))
     self._prev_standstill = CS.standstill
 
   def _on_interactive_timeout(self):
