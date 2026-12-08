@@ -145,6 +145,24 @@ class TestCarData(unittest.TestCase):
     items = [_Obj(key=k) for k in ("odometer", "cabin", "battery_12v", "today", "extra")]
     assert keys(items) == ["today", "battery_12v", "cabin", "extra", "odometer"]
 
+  def test_day_time_saved_once_per_drive(self):
+    state = {"date": "2026-12-08", "start": 10000.0, "unit": "km"}
+    live = {"date": "2026-12-08", "start": 10000.0, "unit": "km", "last": 10012.0, "seconds": 905.3}
+    entry = self.mod.day_entry_to_save(state, live)
+    assert entry == {**state, "seconds": 905.3, "last": 10012.0}
+    assert self.mod.day_entry_to_save(entry, live) is None  # nothing new: no second write
+    assert self.mod.day_entry_to_save(state, {**live, "date": "2026-12-07"}) is None  # another day
+    assert self.mod.day_entry_to_save(state, {**live, "start": 9000.0}) is None  # another start
+    assert self.mod.day_entry_to_save(state, None) is None and self.mod.day_entry_to_save(None, live) is None
+    assert self.mod.day_entry_to_save({**entry, "seconds": 2000.0}, live) is None  # the stored time is longer: keep it
+    later = self.mod.day_entry_to_save({**entry, "seconds": 2000.0}, {**live, "last": 10013.0})  # newer reading, time never goes back
+    assert later is not None and later["seconds"] == 2000.0 and later["last"] == 10013.0
+    written = {}
+    params = _Obj(get=lambda k: state, put=lambda k, v: written.update({k: v}))
+    assert self.mod.save_day_time(params, live) and written["DailyOdometer"]["seconds"] == 905.3
+    shown = {i.key: i.value for i in self.mod.stored_items(entry, "2026-12-08", None)}  # after a power-off
+    assert shown["today"] == 12.0 and shown["drive_time"] == 905.3
+
   def test_wide_tile_takes_its_own_row(self):
     a, b, c, d = (_Obj(key=k) for k in "abcd")
     wide = _Obj(key="hv_battery", wide=True)
@@ -153,8 +171,8 @@ class TestCarData(unittest.TestCase):
     assert [[i.key for i in r] for r in self.mod.rows_of([a, b, c, d])] == [["a", "b"], ["c", "d"]]
 
   def test_hv_battery_tile(self):
-    assert self.mod.hv_text(248.0, 1.5) == "248 V   +1.5 A   +0.4 kW"
-    assert self.mod.hv_text(251.3, -40.0) == "251 V   -40.0 A   -10.1 kW"
+    assert self.mod.hv_text(248.0, 1.5) == "248 V   1.5 A   0.4 kW"
+    assert self.mod.hv_text(251.3, -40.0) == "251 V   40.0 A   10.1 kW"  # charging: no sign, the colour says it
     assert self.mod.hv_text(248.0, None) == "248 V" and self.mod.hv_text(None, 3.0) == "--"
     item = self.mod.hv_item([_Obj(key="diag_hv_v", value=248.0, valid=True), _Obj(key="diag_hv_a", value=1.5, valid=False)])
     assert item.wide and item.valid and item.text == "248 V" and item.label == "HV battery"

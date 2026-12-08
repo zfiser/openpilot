@@ -5,6 +5,7 @@ This file is part of sunnypilot and is licensed under the MIT License.
 See the LICENSE.md file in the root directory for more details.
 """
 import datetime
+import json
 import os
 import tempfile
 
@@ -164,6 +165,27 @@ class TestDriveTime:
     dd2 = env.start()
     assert dd2.update(odo(10003)).value == 3  # the distance comes from the stored start
     assert dd2.drive_time_item().value == 0.0
+
+  def test_the_time_saved_at_the_end_of_a_drive_survives_a_power_off(self):
+    env = Env()
+    dd = env.start()
+    dd.update(odo(10000))
+    env.drive(dd, 600, 10008)
+    with open(env.live) as f:  # what the UI writes into the stored entry when the drive ends (car_data.save_day_time)
+      live = json.load(f)
+    env.params.values[PARAM] = {**env.params.values[PARAM], "seconds": live["seconds"], "last": live["last"]}
+    os.remove(env.live)  # the device was powered off
+    dd2 = env.start()
+    assert dd2.update(odo(10010)).value == 10
+    assert 590 <= dd2.drive_time_item().value <= 600  # the morning's time continues
+    env.drive(dd2, 60, 10011)
+    assert 650 <= dd2.drive_time_item().value <= 660
+
+  def test_a_saved_time_of_yesterday_does_not_count_today(self):
+    env = Env({"date": "2026-01-01", "start": 9000.0, "unit": "km", "seconds": 5000.0})
+    dd = env.start()
+    dd.update(odo(10000))
+    assert dd.drive_time_item().value == 0.0
 
   def test_a_stall_counts_one_second_at_most(self):
     env = Env()

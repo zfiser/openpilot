@@ -44,8 +44,9 @@ class DailyDistance:
   device clock, in the time zone of the operating system (UTC if none). The odometer counts whole units only.
 
   The running values (last reading and the time the car was on today) live in memory and every few seconds in a small file
-  in RAM, so the car data page can show them with the car off and the time continues on the next drive. They are not
-  written to the disk: after the device powers off the time starts again at 0, the distance does not depend on them.
+  in RAM, so the car data page can show them with the car off and the time continues on the next drive. When a drive ends
+  the UI writes them once into the stored entry ("seconds", "last"; car_data.save_day_time), so the time of the day also
+  survives the device powering off between drives: one more small write per drive, none while driving.
   """
 
   def __init__(self, params, now: Callable[[], datetime.datetime | None] = device_now, tz: datetime.tzinfo | None = None,
@@ -65,7 +66,10 @@ class DailyDistance:
     try:
       state = self._params.get(PARAM)
       if isinstance(state, dict) and {"date", "start", "unit"} <= state.keys() and state["date"] is not None:
-        return {"date": str(state["date"]), "start": float(state["start"]), "unit": str(state["unit"])}
+        out = {"date": str(state["date"]), "start": float(state["start"]), "unit": str(state["unit"])}
+        if "seconds" in state:  # the time of the earlier drives today, saved by the UI when a drive ended
+          out["seconds"] = max(float(state["seconds"]), 0.0)
+        return out
     except Exception:
       pass
     return None
@@ -102,10 +106,11 @@ class DailyDistance:
       today = current.astimezone(self._tz).date().isoformat()
       stored = self._stored
       if stored is not None and stored["date"] == today and stored["unit"] == odometer.unit and odometer.value >= stored["start"]:
-        self._baseline = stored
+        self._baseline = {k: stored[k] for k in ("date", "start", "unit")}
+        self._seconds = stored.get("seconds", 0.0)  # saved at the end of the last drive today (survives a power-off)
         live = read_live(self._live_path)
         if live is not None and live.get("date") == today and live.get("start") == stored["start"]:
-          self._seconds = max(float(live.get("seconds", 0.0)), 0.0)  # the time continues from the last drive today
+          self._seconds = max(float(live.get("seconds", 0.0)), self._seconds)  # the time continues from the last drive today
       else:
         self._new_baseline(today, odometer)  # the one write of the day
       step = 0.0

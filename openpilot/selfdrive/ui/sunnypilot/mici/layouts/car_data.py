@@ -169,20 +169,21 @@ HV_KEYS = ("diag_hv_v", "diag_hv_a")  # the HV battery tile: voltage and current
 
 
 def hv_text(volts: float | None, amps: float | None) -> str:
-  """'248 V   +12.3 A   +3.0 kW', '--' without a voltage. The sign is the ECU's (which way is charging: to be confirmed)."""
+  """'248 V   12.3 A   3.0 kW', '--' without a voltage. No sign: the colour tells charging (green) from discharging (red),
+  as on the 12 V tile (the ECU's sign: negative = into the battery, confirmed on a drive 8 Dec)."""
   if volts is None:
     return "--"
   if amps is None:
     return f"{volts:.0f} V"
-  return f"{volts:.0f} V   {amps:+.1f} A   {volts * amps / 1000.0:+.1f} kW"
+  return f"{volts:.0f} V   {abs(amps):.1f} A   {abs(volts * amps) / 1000.0:.1f} kW"
 
 
 HV_IDLE_A = 2.0  # A, a smaller HV current is white (the car in READY draws about 1-2 A, probe 24 Nov)
 
 
 def hv_flow(amps: float | None) -> str | None:
-  """'charging' / 'discharging' / None from the HV current. A guess until a drive confirms it (7 Dec): Toyota's diagnostic sign
-  is positive out of the battery, and parked in READY it read +1.1 / +1.5 A (a small load)."""
+  """'charging' / 'discharging' / None from the HV current: Toyota's diagnostic sign is positive out of the battery (confirmed
+  on a drive 8 Dec: green while braking); parked in READY it reads about +1.3 A (a small load), white under HV_IDLE_A."""
   if amps is None or abs(amps) < HV_IDLE_A:
     return None
   return "discharging" if amps > 0 else "charging"
@@ -220,6 +221,36 @@ def read_live(path: str = LIVE_PATH) -> dict | None:
     return live if isinstance(live, dict) else None
   except Exception:
     return None
+
+
+def day_entry_to_save(state, live: dict | None):
+  """The stored DailyOdometer entry with the running time and the last odometer reading of the car process (RAM file),
+  or None when there is nothing new to write (no running values of the same day, or nothing changed)."""
+  try:
+    if not isinstance(state, dict) or not isinstance(live, dict):
+      return None
+    if live.get("date") != state.get("date") or float(live.get("start", -1)) != float(state["start"]):
+      return None
+    seconds = round(max(float(live.get("seconds", 0.0)), 0.0), 1)
+    last = float(live.get("last", state["start"]))
+    if seconds <= float(state.get("seconds", 0.0)) and last == float(state.get("last", -1)):
+      return None
+    return {**state, "seconds": max(seconds, float(state.get("seconds", 0.0))), "last": last}
+  except Exception:
+    return None
+
+
+def save_day_time(params, live: dict | None = None) -> bool:
+  """When a drive ends: the day's time and last reading go into the stored entry, so they survive the device powering off
+  (one small write per drive, none while driving). True when written; never raises."""
+  try:
+    entry = day_entry_to_save(params.get("DailyOdometer"), read_live() if live is None else live)
+    if entry is None:
+      return False
+    params.put("DailyOdometer", entry)
+    return True
+  except Exception:
+    return False
 
 
 def stored_items(state, today: str, live: dict | None = None) -> list:
@@ -468,6 +499,11 @@ class MiciCarDataLayout(Scroller):
     self._stored: list = []
     self._stored_time = -10.0
     self._focus_time = -FOCUS_TOUCH
+    ui_state.add_offroad_transition_callback(self._on_started_change)
+
+  def _on_started_change(self) -> None:
+    if not ui_state.started:  # a drive ended (also called once at the UI start: nothing new then, nothing written)
+      save_day_time(ui_state.params)
 
   def _stored_items(self) -> list:
     if time.monotonic() - self._stored_time > 2.0:
