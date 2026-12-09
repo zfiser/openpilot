@@ -14,6 +14,7 @@ from openpilot.selfdrive.ui.sunnypilot.mici.onroad import display_options
 from openpilot.selfdrive.ui.sunnypilot.mici.onroad.rpm import find_rpm, format_rpm
 from openpilot.selfdrive.ui.sunnypilot.mici.layouts.diag_panels import oil_temp_text
 from openpilot.selfdrive.ui.sunnypilot.motion_data import HeightHold
+from openpilot.selfdrive.ui.sunnypilot.mici.onroad.inclinometer import Inclinometer, draw_slope, grade_text
 from openpilot.selfdrive.ui.sunnypilot.onroad.blind_spot_indicators import BlindSpotIndicators
 from openpilot.selfdrive.ui.ui_state import ui_state
 from openpilot.system.ui.lib.application import FontWeight, gui_app
@@ -32,6 +33,9 @@ OIL_FONT_SIZE = 30  # the engine oil temperature, on its own line under the rpm 
 OIL_LINE_GAP = 1  # px between the rpm line and the oil line
 OIL_ICON_W, OIL_ICON_GAP = 12, 6  # px, the small thermometer in front of the number
 OIL_COLOR = rl.Color(255, 255, 255, 255)
+INCLINE_LABEL_SIZE = 20  # the "P" / "G" in front of the two inclinometers (pitch / GPS, shown side by side to compare)
+INCLINE_LABEL_COLOR = rl.Color(255, 255, 255, 150)
+INCLINE_GAP = 14  # px between the two
 HEIGHT_ICON_W = 16  # px, the small mountain in front of the GPS height (the line under the oil temperature)
 RPM_OUTLINE_OFFSETS = [(dx * RPM_OUTLINE, dy * RPM_OUTLINE) for dx in (-1, 0, 1) for dy in (-1, 0, 1) if dx or dy]
 
@@ -46,6 +50,7 @@ class HudRendererSP(HudRenderer):
     self._oil_text: str | None = None  # "oil 92°", read from the engine ECU once a minute (diag_oil_temp)
     self._height_text: str | None = None  # "312 m", GPS height above the WGS84 ellipsoid, like the sensors page
     self._height_hold = HeightHold()  # only trustworthy fixes (motion_data.height_ok), the last one held
+    self._incline = Inclinometer()  # the road's grade from the car's pitch and from the GPS (inclinometer.py)
     self._options = display_options.DisplayOptions(ui_state.params)
     self._sp_engaged: bool = False
     self._strip_offset = 0  # px, the lane-change strip at the top: the rpm / oil / height lines start under it
@@ -69,6 +74,7 @@ class HudRendererSP(HudRenderer):
       self._oil_text = None
     try:
       height = self._height_hold.text(ui_state.sm, time.monotonic()) if ui_state.started else "--"
+      self._incline.update(ui_state.sm, ui_state.sm["carState"].vEgo if ui_state.started else 0.0, time.monotonic())
       self._height_text = None if height == "--" else height
     except Exception:
       self._height_text = None
@@ -87,10 +93,12 @@ class HudRendererSP(HudRenderer):
     self._draw_rpm(rect)
 
   def _draw_rpm(self, rect: rl.Rectangle) -> None:
-    """Engine RPM, top left, the engine oil temperature on the next line and the GPS height under it. A missing value leaves
+    """Engine RPM, top left, the engine oil temperature on the next line, the GPS height and the inclinometers under it. A missing value leaves
     its line out (the lines below move up). Not drawn while an alert is on screen (changing lane, pay attention and so on),
     as the alert uses the same place. The hug arrow is drawn under all of this."""
-    if (self._rpm_text is None and self._oil_text is None and self._height_text is None) or not (self._can_draw_top_icons or self._strip_offset):
+    incline = [(lbl, g) for lbl, g in (("P", self._incline.pitch), ("G", self._incline.gps)) if g is not None]
+    nothing = self._rpm_text is None and self._oil_text is None and self._height_text is None and not incline
+    if nothing or not (self._can_draw_top_icons or self._strip_offset):
       return
     # the number starts at the left margin, the unit follows on its right and its bottom lines up with the number
     pos = rl.Vector2(rect.x + RPM_LEFT_OFFSET, rect.y + RPM_TOP_OFFSET + self._strip_offset)
@@ -112,6 +120,18 @@ class HudRendererSP(HudRenderer):
       height_h = measure_text_cached(self._rpm_font, self._height_text, OIL_FONT_SIZE).y
       self._draw_mountain(pos.x, y + height_h * 0.18, height_h * 0.62)
       parts.append((self._height_text, rl.Vector2(pos.x + HEIGHT_ICON_W + OIL_ICON_GAP, y), OIL_FONT_SIZE, OIL_COLOR))
+      y += height_h + OIL_LINE_GAP
+    if incline:  # the inclinometers: a small label, the sloped line with the car, the grade
+      line_h = measure_text_cached(self._rpm_font, "0%", OIL_FONT_SIZE).y
+      x = pos.x
+      for label, grade in incline:
+        label_y = y + line_h - measure_text_cached(self._rpm_font, label, INCLINE_LABEL_SIZE).y - 2
+        parts.append((label, rl.Vector2(x, label_y), INCLINE_LABEL_SIZE, INCLINE_LABEL_COLOR))
+        x += measure_text_cached(self._rpm_font, label, INCLINE_LABEL_SIZE).x + 4
+        x += draw_slope(x, y + line_h * 0.1, line_h * 0.8, grade, OIL_COLOR, RPM_OUTLINE_COLOR) + 4
+        text = grade_text(grade)
+        parts.append((text, rl.Vector2(x, y), OIL_FONT_SIZE, OIL_COLOR))
+        x += measure_text_cached(self._rpm_font, text, OIL_FONT_SIZE).x + INCLINE_GAP
     for text, text_pos, font_size, color in parts:
       for dx, dy in RPM_OUTLINE_OFFSETS:
         rl.draw_text_ex(self._rpm_font, text, rl.Vector2(text_pos.x + dx, text_pos.y + dy), font_size, 0, RPM_OUTLINE_COLOR)

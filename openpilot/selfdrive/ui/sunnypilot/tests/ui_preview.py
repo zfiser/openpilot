@@ -211,7 +211,7 @@ def main() -> None:
 
     pm = PubMaster(["deviceState", "pandaStates", "selfdriveState", "radarState", "longitudinalPlan", "carStateSP", "carState", "modelV2",
                    "driverMonitoringState", "driverStateV2", "peripheralState", "selfdriveStateSP", "gpsLocationExternal",
-                   "modelDataV2SP", "extrinsicsCalibration", "deviceMotion", "soundPressure"])
+                   "modelDataV2SP", "extrinsicsCalibration", "deviceMotion", "soundPressure", "liveLocationKalman"])
 
     if args.shots:
       save_shots(args.shots, layout, pm, ui_state)

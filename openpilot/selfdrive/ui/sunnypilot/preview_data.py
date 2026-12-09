@@ -131,7 +131,14 @@ def build_state(scenario, t: float | None = None, network_type=log.DeviceState.N
   gps.gpsLocationExternal.altitude = 265.4 if t is None else 265.4 + 30.0 * math.sin(t * 0.05)
   gps.gpsLocationExternal.verticalAccuracy = 3.0  # a good fix (motion_data.height_ok: <= 5 m, >= 6 satellites)
   gps.gpsLocationExternal.satelliteCount = 9
+  ground = gps.gpsLocationExternal.speed
+  gps.gpsLocationExternal.vNED = [ground * 0.7, ground * 0.7, -ground * 0.035]  # climbing 3.5 % (the "G" inclinometer)
   msgs.append(gps)
+
+  llk = messaging.new_message('liveLocationKalman')  # the car's pitch for the "P" inclinometer: 4 % uphill
+  llk.liveLocationKalman.calibratedOrientationNED.value = [0.0, math.atan(0.04), 0.0]
+  llk.liveLocationKalman.calibratedOrientationNED.valid = True
+  msgs.append(llk)
 
   car = messaging.new_message('carState')
   car.carState.vEgo = ROAD["vEgo"] if road else (20.0 if moving else 0.0)

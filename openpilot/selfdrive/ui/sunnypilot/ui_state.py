@@ -40,6 +40,7 @@ class UIStateSP:
       "lateralTorqueParameters", "carStateSP", "liveMapDataSP", "carParamsSP", "lateralDelay",
       "peripheralState", "modelDataV2SP",
       "soundPressure",  # the sensors page (cabin loudness: a number, no audio)
+      "liveLocationKalman",  # the inclinometer on the driving screen (the car's calibrated pitch)
       *(["deviceMotion"] if G_METER_ENABLED else []),  # g forces: dormant, see motion_data.G_METER_ENABLED
     ]
 
