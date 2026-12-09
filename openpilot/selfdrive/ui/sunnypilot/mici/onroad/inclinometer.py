@@ -96,32 +96,27 @@ def _quad(p: list, color: rl.Color) -> None:
 
 
 def draw_slope(x: float, y: float, h: float, grade: float, color: rl.Color, outline: rl.Color) -> float:
-  """An arrow along the road's slope (pointing right, the way the car drives; uphill rises) with a tiny side-view car on it,
-  in a box h high whose top left is (x, y). Returns the width used."""
-  w = h * 2.0
+  """A tiny side-view car (facing right, the way it drives) tilted with the road: nose up uphill, nose down downhill, in a box
+  h high whose top left is (x, y). Returns the width used."""
+  w = h * 1.5
   deg = 0.0 if abs(grade) < FLAT else max(-MAX_DEG, min(MAX_DEG, grade * DEG_PER_PCT))
   a = math.radians(deg)
-  ux, uy = math.cos(a), -math.sin(a)  # along the road, to the right (screen y points down)
-  nx, ny = uy, -ux  # up from the road
-  bx, by = x + w / 2, y + h * 0.78  # the middle of the arrow
+  ux, uy = math.cos(a), -math.sin(a)  # along the car, to the right (screen y points down)
+  nx, ny = uy, -ux  # up from the car's floor
+  bx, by = x + w / 2, y + h * 0.82  # under the middle of the car
 
-  def pt(s: float, t: float) -> rl.Vector2:  # s along the road, t up from it
+  def pt(s: float, t: float) -> rl.Vector2:  # s along the car, t up from the road
     return rl.Vector2(bx + ux * s + nx * t, by + uy * s + ny * t)
 
-  head = h * 0.32
-  car_s, body_w, body_h, wheel_r = -w * 0.08, h * 0.9, h * 0.26, h * 0.11
-  cab_w, cab_h = body_w * 0.5, h * 0.2
+  body_w, body_h, wheel_r = h * 1.25, h * 0.3, h * 0.14
+  cab_w, cab_h = body_w * 0.52, h * 0.26
   for c, g in ((outline, 1.6), (color, 0.0)):
-    # the arrow: the shaft and the head at the right end
-    rl.draw_line_ex(pt(-w / 2 - g, 0), pt(w / 2 - head * 0.8, 0), 2.5 + g * 2, c)
-    _tri(pt(w / 2 + g, 0), pt(w / 2 - head - g * 0.5, head * 0.6 + g), pt(w / 2 - head - g * 0.5, -head * 0.6 - g), c)
-    # the car: body, cabin (a little to the rear, a slanted windscreen), two wheels; it sits on the arrow
-    t0 = wheel_r * 1.2
-    _quad([pt(car_s - body_w / 2 - g, t0 - g), pt(car_s + body_w / 2 + g, t0 - g),
-           pt(car_s + body_w / 2 + g, t0 + body_h + g), pt(car_s - body_w / 2 - g, t0 + body_h + g)], c)
+    t0 = wheel_r * 1.1  # body, cabin (a little to the rear, a slanted windscreen), two wheels
+    _quad([pt(-body_w / 2 - g, t0 - g), pt(body_w / 2 + g, t0 - g), pt(body_w / 2 + g, t0 + body_h + g),
+           pt(-body_w / 2 - g, t0 + body_h + g)], c)
     top = t0 + body_h
-    _quad([pt(car_s - cab_w * 0.6 - g, top - g), pt(car_s + cab_w * 0.55 + g, top - g),
-           pt(car_s + cab_w * 0.25 + g, top + cab_h + g), pt(car_s - cab_w * 0.5 - g, top + cab_h + g)], c)
+    _quad([pt(-cab_w * 0.6 - g, top - g), pt(cab_w * 0.55 + g, top - g), pt(cab_w * 0.25 + g, top + cab_h + g),
+           pt(-cab_w * 0.5 - g, top + cab_h + g)], c)
     for ws in (-body_w * 0.3, body_w * 0.3):
-      rl.draw_circle_v(pt(car_s + ws, wheel_r * 1.2), wheel_r + g, c)
+      rl.draw_circle_v(pt(ws, wheel_r * 1.1), wheel_r + g, c)
   return w
