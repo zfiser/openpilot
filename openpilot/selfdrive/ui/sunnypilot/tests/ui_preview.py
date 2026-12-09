@@ -113,6 +113,7 @@ def save_shots(out_dir: str, layout, pm: PubMaster, ui_state) -> None:
     if scenario[0] == "ECU data":  # each group panel of the car data page, scrolled to
       for n in range(1, 6):
         plan.append((scenario, idx, f"data_panel{n}", layout._car_data_layout))
+      plan.append((scenario, idx, "road_downhill", layout._car_onroad_layout))  # the inclinometer at -5 %
       plan.append((scenario, idx, "data_hv", layout._car_data_layout))  # the third row: the wide HV battery tile
       plan.append((scenario, idx, "data_bottom", layout._car_data_layout))  # the odometer under the panels
       plan.append((scenario, idx, "hug_arrow_left", layout._car_onroad_layout))  # the oil line next to the left hug arrow
@@ -128,6 +129,8 @@ def save_shots(out_dir: str, layout, pm: PubMaster, ui_state) -> None:
   step, wait = 0, 0
   for _ in gui_app.render():
     scenario, idx, page_name, page = plan[step]
+    from openpilot.selfdrive.ui.sunnypilot import preview_data as _pd
+    _pd.PITCH_GRADE = -5.0 if page_name == "road_downhill" else 4.0  # the inclinometer: downhill for that one shot
     send_state(pm, scenario)
     send_sensors(pm, frame / 60.0)
     hug_msg = messaging.new_message('modelDataV2SP')

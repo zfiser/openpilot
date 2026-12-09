@@ -98,18 +98,18 @@ def _quad(p: list, color: rl.Color) -> None:
 def draw_slope(x: float, y: float, h: float, grade: float, color: rl.Color, outline: rl.Color) -> float:
   """A tiny side-view car (facing right, the way it drives) tilted with the road: nose up uphill, nose down downhill, in a box
   h high whose top left is (x, y). Returns the width used."""
-  w = h * 1.5
+  w = h * 1.15
   deg = 0.0 if abs(grade) < FLAT else max(-MAX_DEG, min(MAX_DEG, grade * DEG_PER_PCT))
   a = math.radians(deg)
   ux, uy = math.cos(a), -math.sin(a)  # along the car, to the right (screen y points down)
   nx, ny = uy, -ux  # up from the car's floor
-  bx, by = x + w / 2, y + h * 0.82  # under the middle of the car
+  bx, by = x + w / 2, y + h * 0.75  # under the middle of the car
 
   def pt(s: float, t: float) -> rl.Vector2:  # s along the car, t up from the road
     return rl.Vector2(bx + ux * s + nx * t, by + uy * s + ny * t)
 
-  body_w, body_h, wheel_r = h * 1.25, h * 0.3, h * 0.14
-  cab_w, cab_h = body_w * 0.52, h * 0.26
+  body_w, body_h, wheel_r = h * 0.95, h * 0.23, h * 0.11
+  cab_w, cab_h = body_w * 0.52, h * 0.2
   for c, g in ((outline, 1.6), (color, 0.0)):
     t0 = wheel_r * 1.1  # body, cabin (a little to the rear, a slanted windscreen), two wheels
     _quad([pt(-body_w / 2 - g, t0 - g), pt(body_w / 2 + g, t0 - g), pt(body_w / 2 + g, t0 + body_h + g),

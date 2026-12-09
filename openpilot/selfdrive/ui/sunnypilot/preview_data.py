@@ -32,6 +32,7 @@ DIAG_ITEMS = [("rpm", "Engine RPM", 1850.0, "rpm", True), ("engine_temp", "Engin
               *[(f"diag_tire_t_{w}", w, t, "C", True) for w, t in (("fl", 13.0), ("fr", 13.0), ("rl", 14.0), ("rr", 13.0))]]
 
 
+PITCH_GRADE = 4.0  # %, the inclinometer's road grade in the preview (ui_preview sets -5 for the downhill shot)
 ALERT_TYPES = {"Changing Lanes": "laneChange/warning", "Turning Right": "laneTurnRight/warning"}
 
 def animate_item(item, t: float):
@@ -136,7 +137,7 @@ def build_state(scenario, t: float | None = None, network_type=log.DeviceState.N
   msgs.append(gps)
 
   llk = messaging.new_message('liveLocationKalman')  # the car's pitch for the "P" inclinometer: 4 % uphill
-  llk.liveLocationKalman.calibratedOrientationNED.value = [0.0, math.atan(0.04), 0.0]
+  llk.liveLocationKalman.calibratedOrientationNED.value = [0.0, math.atan(PITCH_GRADE / 100.0), 0.0]
   llk.liveLocationKalman.calibratedOrientationNED.valid = True
   msgs.append(llk)
 
