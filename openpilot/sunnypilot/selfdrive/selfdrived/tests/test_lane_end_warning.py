@@ -8,8 +8,9 @@ V = 22.0  # m/s, about 80 km/h
 DT = 0.05
 
 
-def view(own, left_next=3.5, right_next=1.2, lp=0.95, rp=0.95):
-  return lw.LaneView(own=own, left_next=left_next, right_next=right_next, left_prob=lp, right_prob=rp)
+def view(own, left_next=3.5, right_next=1.2, lp=0.95, rp=0.95, lfp=0.8, rfp=0.05):
+  return lw.LaneView(own=own, left_next=left_next, right_next=right_next, left_prob=lp, right_prob=rp, left_far_prob=lfp,
+                     right_far_prob=rfp)
 
 
 def run(w, views, bsm_left=False, blinker_left=False, lane_changing=False, v=V):
@@ -53,6 +54,12 @@ def test_no_warning_for_lane_changes_relabelled_lines_slow_or_unsure_lines():
   assert run(lw.LaneEndWarning(), [view(3.3, lp=0.3)] * 40 + taper(lp=0.3)) == []  # the lane was never surely wide
   slow = [view(3.3 - 1.4 * i / 400) for i in range(401)]  # 20 s: too slow for a taper (a car hiding a line, a curve)
   assert run(lw.LaneEndWarning(), [view(3.3)] * 40 + slow) == []
+
+
+def test_a_lane_opening_on_the_merge_side_is_no_lane_ending():
+  # 9 Dec in town: a new lane appeared on the left, the own lane looked narrowing, the far line of that "lane" was weak
+  assert run(lw.LaneEndWarning(), [view(3.3, lfp=0.25)] * 40 + taper(lfp=0.25)) == []
+  assert run(lw.LaneEndWarning(), [view(3.3, lfp=0.7)] * 40 + taper(lfp=0.7)) == [lw.ENDING]  # an established lane
 
 
 def test_lanes_on_both_sides_or_none_no_side_no_warning():

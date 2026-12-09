@@ -10,9 +10,11 @@ CET, 3.3 -> about 2 m, about 3 s before the car was in the next lane). The comma
 carries it into the next one, with no blinker and no look at the car's blind spot sensor.
 
 The warning: "Lane ends" with a chime when the own lane narrows like that while the next lane is there on one side only
-(the merge side), urgent ("Car on the left - lane ends") when the car's blind spot sensor on that side reports a car now or
+(the merge side) and that lane is established (its far line sure, not a lane just opening), urgent
+("Car on the left - lane ends") when the car's blind spot sensor on that side reports a car now or
 within BSM_MEMORY seconds. Alert only, nothing is steered. A blinker towards the merge side already set: only the urgent one.
 """
+from collections import deque
 from dataclasses import dataclass
 
 import numpy as np
@@ -30,6 +32,10 @@ NEXT_LANE = 2.8  # m, a lane next to the car is at least this wide (its far line
 BSM_MEMORY = 3.0  # s, the blind spot sensor counts for this long after it cleared (on 4 Dec it cleared 2 s before the swerve)
 REARM = 5.0  # s with the own lane wide again before the next warning
 NEAR_X = 10.0  # m ahead, where the widths are read
+MIN_FAR_PROB = 0.55  # the lane on the merge side must be established: its far line this sure (median over WINDOW, up to the last
+                     # moment the own lane was wide). A lane that
+                    # is just opening there (a turn lane, an added lane) makes the own lane look narrowing too, but its far
+                    # line is weak (9 Dec, two false town warnings: 0.23 / at most 0.41; the four real lane endings 0.63-0.78)
 
 
 @dataclass
@@ -39,6 +45,8 @@ class LaneView:
   right_next: float
   left_prob: float  # own lines' probabilities
   right_prob: float
+  left_far_prob: float = 1.0  # the far lines of the lanes next to the car (lane lines 0 and 3)
+  right_far_prob: float = 1.0
 
 
 def lane_view(model, x: float = NEAR_X) -> LaneView | None:
@@ -51,7 +59,8 @@ def lane_view(model, x: float = NEAR_X) -> LaneView | None:
     e = [float(np.interp(x, ed.x, ed.y)) for ed in edges]
     probs = list(model.laneLineProbs)
     return LaneView(own=y[2] - y[1], left_next=y[1] - max(y[0], e[0]), right_next=min(y[3], e[1]) - y[2],
-                    left_prob=float(probs[1]), right_prob=float(probs[2]))
+                    left_prob=float(probs[1]), right_prob=float(probs[2]), left_far_prob=float(probs[0]),
+                    right_far_prob=float(probs[3]))
   except Exception:
     return None
 
@@ -77,6 +86,8 @@ class LaneEndWarning:
     self._armed = True
     self._wide_since: float | None = None
     self._bsm_at = {LEFT: -1e9, RIGHT: -1e9}
+    self._far: deque = deque()  # (time, left far prob, right far prob) of the last WINDOW seconds
+    self._wide_far = {LEFT: 0.0, RIGHT: 0.0}  # far_prob on each side at the last moment the own lane was wide
     self._t = 0.0
 
   def update(self, view: LaneView | None, v_ego: float, left_blinker: bool, right_blinker: bool, left_bsm: bool,
@@ -99,6 +110,10 @@ class LaneEndWarning:
       self._wide_at, self._prev_own = None, None
       return None
 
+    self._far.append((t, view.left_far_prob, view.right_far_prob))
+    while self._far and t - self._far[0][0] > WINDOW:
+      self._far.popleft()
+
     jump = self._prev_own is not None and abs(view.own - self._prev_own) > MAX_STEP
     self._prev_own = view.own
     if jump:
@@ -106,6 +121,8 @@ class LaneEndWarning:
 
     if view.own >= WIDE and min(view.left_prob, view.right_prob) >= MIN_PROB_START:
       self._wide_at = t
+      self._wide_far = {LEFT: self.far_prob(LEFT), RIGHT: self.far_prob(RIGHT)}  # before the narrowing: a lane that only
+      # takes shape while the own lane narrows (one opening there) does not count
       side = merge_side(view)
       if side is not None:
         self._wide_side = side
@@ -119,14 +136,19 @@ class LaneEndWarning:
     if not self._armed or self._wide_at is None or t - self._wide_at > WINDOW or view.own > NARROW:
       return None
     side = self._wide_side
-    if side is None:
-      return None
+    if side is None or self._wide_far[side] < MIN_FAR_PROB:
+      return None  # no established lane to merge into: more likely a lane opening on that side
     self._armed = False
     car = t - self._bsm_at[side] <= BSM_MEMORY
     signalled = left_blinker if side == LEFT else right_blinker
     if car:
       return ENDING_CAR
     return None if signalled else ENDING
+
+  def far_prob(self, side: int) -> float:
+    """Median over the last WINDOW seconds of the far line's probability on that side."""
+    values = sorted(f[1] if side == LEFT else f[2] for f in self._far)
+    return values[len(values) // 2] if values else 0.0
 
   @property
   def side(self) -> int | None:
