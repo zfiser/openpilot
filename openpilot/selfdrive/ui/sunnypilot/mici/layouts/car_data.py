@@ -197,8 +197,8 @@ def hv_item(items: list):
                          text=hv_text(volts, amps), wide=True, flow=hv_flow(amps))
 
 
-FOCUS_PATH = "/dev/shm/car_data_focus"  # touched while the tiles are on screen: the car process then reads the 12 V current and
-FOCUS_TOUCH = 1.0  # the transaxle oil once a second (opendbc sunnypilot/car/toyota/ecu_data.py); s between two touches
+FOCUS_PATH = "/dev/shm/car_data_focus"  # touched while the page is on screen: the car process then reads the 12 V current,
+FOCUS_TOUCH = 1.0  # transaxle oil, HV battery and tyres more often (opendbc sunnypilot/car/toyota/ecu_data.py); s between touches
 
 
 def touch_focus(path: str = FOCUS_PATH) -> None:
@@ -221,6 +221,12 @@ def read_live(path: str = LIVE_PATH) -> dict | None:
     return live if isinstance(live, dict) else None
   except Exception:
     return None
+
+
+def with_placeholders(items: list) -> list:
+  """The items plus an empty placeholder for every ECU panel that has no value yet (never covering a real one)."""
+  present = {i.key for i in items}
+  return [*items, *(p for p in placeholder_items() if p.key not in present)]
 
 
 def day_entry_to_save(state, live: dict | None):
@@ -517,8 +523,9 @@ class MiciCarDataLayout(Scroller):
   def _update_state(self) -> None:
     live = get_items(ui_state.sm)
     items = live or self._stored_items()
-    if not live:  # no car data (car off or disconnected): the ECU panels still show, empty, so the page keeps its layout
-      items = [*items, *placeholder_items()]
+    # every ECU panel always shows, empty ('--') until its first value arrives (car off, or the start of a drive: the tyre
+    # module often needs a few tries), so the page keeps its layout; a placeholder never covers a real value
+    items = with_placeholders(items)
     if (battery := voltage_item(ui_state.sm)) is not None:
       items = [*items, battery]
     panels = build_panels(items)  # the values read from the ECUs, one full-screen panel per group after the tiles
@@ -568,8 +575,9 @@ class MiciCarDataLayout(Scroller):
       self._empty.render(rect)
       return
     self._scroller.render(rect)
-    # the tiles are on screen: the page is in view (not mid-swipe away) and scrolled at most to the HV battery row (the third)
-    on_screen = abs(rect.x) < rect.width / 2 and self._scroller.scroll_panel.get_offset() > -(self._tile_height + self._pad) * 2
+    # the page is on screen (in view, not mid-swipe away; any scroll position, the panels too): the car process then reads
+    # the 12 V current, transaxle oil and HV battery every second or faster and the tyres every 10 s
+    on_screen = abs(rect.x) < rect.width / 2
     if on_screen and time.monotonic() - self._focus_time >= FOCUS_TOUCH:
       self._focus_time = time.monotonic()
       touch_focus()

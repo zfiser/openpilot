@@ -145,6 +145,12 @@ class TestCarData(unittest.TestCase):
     items = [_Obj(key=k) for k in ("odometer", "cabin", "battery_12v", "today", "extra")]
     assert keys(items) == ["today", "battery_12v", "cabin", "extra", "odometer"]
 
+  def test_placeholders_only_for_panels_without_data(self):
+    real = _Obj(key="diag_12v_v", label="12V", value=14.4, unit="V", valid=True)
+    items = self.mod.with_placeholders([real])
+    assert [i for i in items if i.key == "diag_12v_v"] == [real]  # the real value is not covered
+    assert {"diag_tire_p_fl", "diag_hv_temp1", "diag_coolant", "diag_cabin"} <= {i.key for i in items}
+
   def test_day_time_saved_once_per_drive(self):
     state = {"date": "2026-12-08", "start": 10000.0, "unit": "km"}
     live = {"date": "2026-12-08", "start": 10000.0, "unit": "km", "last": 10012.0, "seconds": 905.3}
