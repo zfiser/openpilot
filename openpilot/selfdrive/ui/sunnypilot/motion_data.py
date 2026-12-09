@@ -30,7 +30,11 @@ TRAIL_BINS = 36  # directions of the trail of the drive's biggest forces (10 deg
 COMPASS = ("N", "NE", "E", "SE", "S", "SW", "W", "NW")
 HEADING_SPEED = 2.0  # m/s, below it the GPS course is noise
 HEIGHT_TAU = 3.0  # s, GPS height smoothing for the drive's min / max (the height jumps a few m from fix to fix)
-HEIGHT_ACCURACY = 15.0  # m, a fix with a worse vertical accuracy does not count (drive 0xd6: 4-12 m)
+HEIGHT_ACCURACY = 5.0  # m, a fix with a worse vertical accuracy does not count for the height (shown or min / max)
+HEIGHT_MIN_SATS = 6  # and at least this many satellites. Drives 0xda-0xec (14499 fixes): with vertical accuracy <= 5 m no fix
+                     # jumped more than 3 m beyond the GPS's own vertical speed; at 5-10 m 1.8 % did (up to 32 m), with only
+                     # 5 satellites 4.5 % (up to 65 m)
+HEIGHT_HOLD = 120.0  # s, the last good height is shown this long when the fixes do not qualify, then '--'
 
 
 def car_g(acc, omega, vel, rpy) -> tuple[float, float]:
@@ -138,10 +142,39 @@ class MotionTracker:
       self._gps_time = t
       g = sm["gpsLocationExternal"]
       alt = float(g.altitude)
-      if g.hasFix and 0.0 < g.verticalAccuracy < HEIGHT_ACCURACY and math.isfinite(alt):
+      if height_ok(g):
         self.height = _ema(self.height, alt, dt, HEIGHT_TAU)
         self.height_min = self.height if self.height_min is None else min(self.height_min, self.height)
         self.height_max = self.height if self.height_max is None else max(self.height_max, self.height)
+
+
+def height_ok(g) -> bool:
+  """A fix whose height can be trusted (HEIGHT_ACCURACY, HEIGHT_MIN_SATS)."""
+  try:
+    return bool(g.hasFix and 0.0 < g.verticalAccuracy <= HEIGHT_ACCURACY and g.satelliteCount >= HEIGHT_MIN_SATS
+                and math.isfinite(float(g.altitude)))
+  except Exception:
+    return False
+
+
+class HeightHold:
+  """The GPS height to show: the last fix that height_ok accepts, held HEIGHT_HOLD seconds; '--' before or after."""
+
+  def __init__(self):
+    self._height: float | None = None
+    self._at = 0.0
+
+  def text(self, sm, now: float) -> str:
+    try:
+      if sm.alive["gpsLocationExternal"]:
+        g = sm["gpsLocationExternal"]
+        if height_ok(g):
+          self._height, self._at = float(g.altitude), now
+    except Exception:
+      pass
+    if self._height is None or now - self._at > HEIGHT_HOLD:
+      return "--"
+    return f"{self._height:.0f} m"
 
 
 def gps_values(sm) -> dict:

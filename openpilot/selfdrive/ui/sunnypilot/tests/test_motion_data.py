@@ -82,10 +82,10 @@ def test_height_min_max_per_drive():
   sm.logMonoTime["gpsLocationExternal"] = 0
   tr.update(sm, True, 0.0)
   heights = [250.0] * 50 + [300.0] * 100 + [260.0] * 100 + [900.0]  # a climb, a descent, then one wild fix
-  accuracy = [6.0] * 250 + [40.0]  # ... with a bad vertical accuracy: ignored
+  accuracy = [3.0] * 250 + [40.0]  # ... with a bad vertical accuracy: ignored
   for i, (h, acc) in enumerate(zip(heights, accuracy, strict=True)):
     sm.logMonoTime["gpsLocationExternal"] = int((i + 1) * 0.1e9)
-    sm["gpsLocationExternal"] = SimpleNamespace(hasFix=True, altitude=h, verticalAccuracy=acc)
+    sm["gpsLocationExternal"] = SimpleNamespace(hasFix=True, altitude=h, verticalAccuracy=acc, satelliteCount=12)
     tr.update(sm, True, i * 0.1)
   assert math.isclose(tr.height_min, 250.0, abs_tol=0.5) and 295.0 < tr.height_max < 300.1
   tr.update(sm, False, 30.0)
@@ -117,3 +117,21 @@ def test_g_meter_dormant_by_default():
     sm.motion(i * 0.05, -0.4, 0.1)
     tr.update(sm, True, i * 0.05)
   assert not tr.valid and tr.forward is None and tr.peak_brake == 0.0 and max(tr.trail) == 0.0
+
+
+def test_height_only_from_trustworthy_fixes_and_held():
+  from openpilot.selfdrive.ui.sunnypilot.motion_data import HEIGHT_HOLD, HeightHold, height_ok
+  fix = lambda alt, acc=3.0, sats=12, ok=True: SimpleNamespace(hasFix=ok, altitude=alt, verticalAccuracy=acc, satelliteCount=sats)  # noqa: E731
+  assert height_ok(fix(300.0)) and not height_ok(fix(300.0, acc=7.0)) and not height_ok(fix(300.0, sats=5))
+  assert not height_ok(fix(300.0, ok=False)) and not height_ok(fix(float("nan"))) and not height_ok(SimpleNamespace())
+  sm = FakeSM()
+  sm.alive = {"gpsLocationExternal": True}
+  hold = HeightHold()
+  sm["gpsLocationExternal"] = fix(301.4, acc=20.0)
+  assert hold.text(sm, 0.0) == "--"  # nothing trustworthy yet
+  sm["gpsLocationExternal"] = fix(301.4)
+  assert hold.text(sm, 1.0) == "301 m"
+  sm["gpsLocationExternal"] = fix(250.0, sats=4)  # a wild fix with few satellites: ignored, the last good one stays
+  assert hold.text(sm, 2.0) == "301 m"
+  assert hold.text(sm, 1.0 + HEIGHT_HOLD + 1.0) == "--"  # no good fix for too long
+  assert HeightHold().text({}, 0.0) == "--"  # never raises

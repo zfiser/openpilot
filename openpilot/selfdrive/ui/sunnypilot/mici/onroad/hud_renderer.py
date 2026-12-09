@@ -4,6 +4,8 @@ Copyright (c) 2021-, Haibin Wen, sunnypilot, and a number of other contributors.
 This file is part of sunnypilot and is licensed under the MIT License.
 See the LICENSE.md file in the root directory for more details.
 """
+import time
+
 import pyray as rl
 
 from openpilot.common.filter_simple import FirstOrderFilter
@@ -11,7 +13,7 @@ from openpilot.selfdrive.ui.mici.onroad.hud_renderer import HudRenderer
 from openpilot.selfdrive.ui.sunnypilot.mici.onroad import display_options
 from openpilot.selfdrive.ui.sunnypilot.mici.onroad.rpm import find_rpm, format_rpm
 from openpilot.selfdrive.ui.sunnypilot.mici.layouts.diag_panels import oil_temp_text
-from openpilot.selfdrive.ui.sunnypilot.motion_data import gps_values
+from openpilot.selfdrive.ui.sunnypilot.motion_data import HeightHold
 from openpilot.selfdrive.ui.sunnypilot.onroad.blind_spot_indicators import BlindSpotIndicators
 from openpilot.selfdrive.ui.ui_state import ui_state
 from openpilot.system.ui.lib.application import FontWeight, gui_app
@@ -43,6 +45,7 @@ class HudRendererSP(HudRenderer):
     self._rpm_text: str | None = None
     self._oil_text: str | None = None  # "oil 92°", read from the engine ECU once a minute (diag_oil_temp)
     self._height_text: str | None = None  # "312 m", GPS height above the WGS84 ellipsoid, like the sensors page
+    self._height_hold = HeightHold()  # only trustworthy fixes (motion_data.height_ok), the last one held
     self._options = display_options.DisplayOptions(ui_state.params)
     self._sp_engaged: bool = False
     self._strip_offset = 0  # px, the lane-change strip at the top: the rpm / oil / height lines start under it
@@ -65,7 +68,7 @@ class HudRendererSP(HudRenderer):
     except Exception:
       self._oil_text = None
     try:
-      height = gps_values(ui_state.sm)["height"] if ui_state.started else "--"
+      height = self._height_hold.text(ui_state.sm, time.monotonic()) if ui_state.started else "--"
       self._height_text = None if height == "--" else height
     except Exception:
       self._height_text = None

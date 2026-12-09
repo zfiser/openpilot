@@ -129,7 +129,7 @@ def build_state(scenario, t: float | None = None, network_type=log.DeviceState.N
   gps.gpsLocationExternal.speed = (25.0 if moving else 0.0) + (0.0 if t is None else 3.0 * math.sin(t * 0.5))
   gps.gpsLocationExternal.bearingDeg = 47.0 if t is None else (47.0 + 10.0 * t) % 360.0  # sensors page
   gps.gpsLocationExternal.altitude = 265.4 if t is None else 265.4 + 30.0 * math.sin(t * 0.05)
-  gps.gpsLocationExternal.verticalAccuracy = 6.0
+  gps.gpsLocationExternal.verticalAccuracy = 3.0  # a good fix (motion_data.height_ok: <= 5 m, >= 6 satellites)
   gps.gpsLocationExternal.satelliteCount = 9
   msgs.append(gps)
 
