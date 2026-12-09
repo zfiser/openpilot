@@ -14,7 +14,7 @@ from openpilot.selfdrive.ui.sunnypilot.mici.onroad import display_options
 from openpilot.selfdrive.ui.sunnypilot.mici.onroad.rpm import find_rpm, format_rpm
 from openpilot.selfdrive.ui.sunnypilot.mici.layouts.diag_panels import oil_temp_text
 from openpilot.selfdrive.ui.sunnypilot.motion_data import HeightHold
-from openpilot.selfdrive.ui.sunnypilot.mici.onroad.inclinometer import Inclinometer, draw_slope, grade_text
+from openpilot.selfdrive.ui.sunnypilot.mici.onroad.inclinometer import SHOW_GPS, Inclinometer, draw_slope, grade_text
 from openpilot.selfdrive.ui.sunnypilot.onroad.blind_spot_indicators import BlindSpotIndicators
 from openpilot.selfdrive.ui.ui_state import ui_state
 from openpilot.system.ui.lib.application import FontWeight, gui_app
@@ -96,7 +96,8 @@ class HudRendererSP(HudRenderer):
     """Engine RPM, top left, the engine oil temperature on the next line, the GPS height and the inclinometers under it. A missing value leaves
     its line out (the lines below move up). Not drawn while an alert is on screen (changing lane, pay attention and so on),
     as the alert uses the same place. The hug arrow is drawn under all of this."""
-    incline = [(lbl, g) for lbl, g in (("P", self._incline.pitch), ("G", self._incline.gps)) if g is not None]
+    incline = [(lbl, g) for lbl, g in (("P" if SHOW_GPS else "", self._incline.pitch), ("G", self._incline.gps if SHOW_GPS else None))
+               if g is not None]
     nothing = self._rpm_text is None and self._oil_text is None and self._height_text is None and not incline
     if nothing or not (self._can_draw_top_icons or self._strip_offset):
       return
@@ -125,10 +126,11 @@ class HudRendererSP(HudRenderer):
       line_h = measure_text_cached(self._rpm_font, "0%", OIL_FONT_SIZE).y
       x = pos.x
       for label, grade in incline:
-        label_y = y + line_h - measure_text_cached(self._rpm_font, label, INCLINE_LABEL_SIZE).y - 2
-        parts.append((label, rl.Vector2(x, label_y), INCLINE_LABEL_SIZE, INCLINE_LABEL_COLOR))
-        x += measure_text_cached(self._rpm_font, label, INCLINE_LABEL_SIZE).x + 4
-        x += draw_slope(x, y + line_h * 0.1, line_h * 0.8, grade, OIL_COLOR, RPM_OUTLINE_COLOR) + 4
+        if label:
+          label_y = y + line_h - measure_text_cached(self._rpm_font, label, INCLINE_LABEL_SIZE).y - 2
+          parts.append((label, rl.Vector2(x, label_y), INCLINE_LABEL_SIZE, INCLINE_LABEL_COLOR))
+          x += measure_text_cached(self._rpm_font, label, INCLINE_LABEL_SIZE).x + 4
+        x += draw_slope(x, y, line_h, grade, OIL_COLOR, RPM_OUTLINE_COLOR) + 6
         text = grade_text(grade)
         parts.append((text, rl.Vector2(x, y), OIL_FONT_SIZE, OIL_COLOR))
         x += measure_text_cached(self._rpm_font, text, OIL_FONT_SIZE).x + INCLINE_GAP
