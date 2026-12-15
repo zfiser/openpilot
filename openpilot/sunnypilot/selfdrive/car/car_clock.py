@@ -64,3 +64,41 @@ class CarClock:
     if age > MAX_AGE:
       return None
     return self._time + datetime.timedelta(seconds=age)
+
+
+CAR_CLOCK_LAG = 3.5  # s the car clock runs behind GPS: 2.8-3.2 s at the moment its second ticks (drives 0xd9, 0xe1, 0xfe),
+                     # plus half a second as a frame arrives anywhere within its second
+AGREE = 1.5  # s, two frames must agree this well (the car time moved like the device's monotonic clock)
+
+
+class ClockFromCar:
+  """For timed: the time to set the device clock to, from the car's clock frames, while the device clock is not valid (the
+  device has no clock that survives a power-off, so it starts in the past until GPS or network set it: the GPS chip then
+  gets no time or last position and searches for minutes, FINDINGS 35). Trusted only after two frames that agree, so a
+  stray frame, or another car using the address for something else, cannot set it."""
+
+  def __init__(self, address: int = CLOCK_ADDRESS, bus: int = 0, mono: Callable[[], float] = time.monotonic):
+    self._address = address
+    self._bus = bus
+    self._mono = mono
+    self._first: tuple[float, datetime.datetime] | None = None
+
+  def update(self, can_list) -> datetime.datetime | None:
+    """The corrected current time (UTC) once two frames agree, else None."""
+    out = None
+    for _, frames in can_list:
+      for address, data, bus in frames:
+        if address != self._address or bus != self._bus:
+          continue
+        parsed = parse_car_time(bytes(data))
+        if parsed is None:
+          continue
+        now = self._mono()
+        if self._first is not None:
+          mono_dt = now - self._first[0]
+          car_dt = (parsed - self._first[1]).total_seconds()
+          if 0.5 <= mono_dt <= 5.0 and abs(car_dt - mono_dt) <= AGREE:
+            out = parsed + datetime.timedelta(seconds=CAR_CLOCK_LAG)
+        if self._first is None or now - self._first[0] > 0.5:
+          self._first = (now, parsed)
+    return out

@@ -77,3 +77,29 @@ class TestCarClock:
     clock.update(frames())
     clock.update(frames(data=bytes.fromhex("00002610FF164623")))
     assert clock.now() == datetime.datetime(2026, 10, 7, 16, 46, 23, tzinfo=UTC)
+
+
+class TestClockFromCar:
+  def test_two_agreeing_frames_give_the_corrected_time(self):
+    from openpilot.sunnypilot.selfdrive.car.car_clock import CAR_CLOCK_LAG, ClockFromCar
+    mono = Mono()
+    clock = ClockFromCar(mono=mono)
+    assert clock.update(frames(data=bytes.fromhex("0000ffffffffffff"))) is None  # not set yet (the first frame after start)
+    assert clock.update(frames(data=bytes.fromhex("0000261204071137"))) is None  # one frame is not enough
+    mono.t += 1.0
+    got = clock.update(frames(data=bytes.fromhex("0000261204071138")))
+    assert got == datetime.datetime(2026, 12, 4, 7, 11, 38, tzinfo=UTC) + datetime.timedelta(seconds=CAR_CLOCK_LAG)
+
+  def test_frames_that_disagree_or_other_buses_never_set_it(self):
+    from openpilot.sunnypilot.selfdrive.car.car_clock import ClockFromCar
+    mono = Mono()
+    clock = ClockFromCar(mono=mono)
+    clock.update(frames(data=bytes.fromhex("0000261204071137")))
+    mono.t += 1.0
+    assert clock.update(frames(data=bytes.fromhex("0000261204091137"))) is None  # jumped two hours in a second
+    mono.t += 1.0
+    assert clock.update(frames(data=bytes.fromhex("0000261204091138"), bus=2)) is None  # the camera side
+    assert clock.update(frames(address=0x676, data=bytes.fromhex("0000261204091138"))) is None
+    assert clock.update(frames(data=b"\x00")) is None
+    mono.t += 1.0
+    assert clock.update(frames(data=bytes.fromhex("0000261204091139"))) is not None  # two good ones in a row again

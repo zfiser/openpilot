@@ -283,7 +283,7 @@ def deinitialize_and_exit(pigeon: TTYPigeon | None):
   set_power(False)
   sys.exit(0)
 
-def init(pigeon: TTYPigeon) -> None:
+def init(pigeon: TTYPigeon) -> bool:
   # register exit handler
   signal.signal(signal.SIGINT, lambda sig, frame: deinitialize_and_exit(pigeon))
 
@@ -296,18 +296,27 @@ def init(pigeon: TTYPigeon) -> None:
   init_baudrate(pigeon)
   init_pigeon(pigeon)
 
-  if system_time_valid():
-    try:
-      send_time(pigeon)
-      send_position(pigeon)
-    except Exception:
-      cloudlog.exception("failed to send time and position to ublox")
+  return send_time_and_position(pigeon)
+
+
+def send_time_and_position(pigeon: TTYPigeon) -> bool:
+  """True when the clock was valid and both went out (or there was no recent position to send)."""
+  if not system_time_valid():
+    return False
+  try:
+    send_time(pigeon)
+    send_position(pigeon)
+    return True
+  except Exception:
+    cloudlog.exception("failed to send time and position to ublox")
+    return False
 
 def run_receiving(duration: int = 0):
   pm = messaging.PubMaster(['ubloxRaw'])
 
   pigeon = TTYPigeon()
-  init(pigeon)
+  time_sent = init(pigeon)
+  last_time_check = time.monotonic()
 
   start_time = time.monotonic()
   last_almanac_save = time.monotonic()
@@ -338,11 +347,19 @@ def run_receiving(duration: int = 0):
       except Exception:
         cloudlog.warning("failed to send AssistNow messages")
 
+    # fork: the clock often becomes valid only after init (timed sets it from the car's clock a few seconds after the start,
+    # or the network comes up later): send the time and last position then, so the chip need not search the sky blind
+    if not time_sent and time.monotonic() - last_time_check > 1.0:
+      last_time_check = time.monotonic()
+      if system_time_valid():
+        cloudlog.warning("clock became valid after init, sending time and position to ublox")
+        time_sent = send_time_and_position(pigeon) or True  # once: a failure is logged, the AssistNow path still sends the time
+
     dat = pigeon.receive()
     if len(dat) > 0:
       if dat[0] == 0x00:
         cloudlog.warning("received invalid data from ublox, re-initing!")
-        init(pigeon)
+        time_sent = init(pigeon)
         assist_attempted = False
         continue
 
