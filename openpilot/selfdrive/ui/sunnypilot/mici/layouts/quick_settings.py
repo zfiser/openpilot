@@ -10,6 +10,7 @@ from openpilot.selfdrive.ui.mici.layouts.settings.developer import DeveloperLayo
 from openpilot.selfdrive.ui.mici.layouts.settings.toggles import TogglesLayoutMici
 from openpilot.selfdrive.ui.mici.widgets.button import BigButton
 from openpilot.selfdrive.ui.mici.widgets.dialog import BigConfirmationDialog
+from openpilot.selfdrive.ui.sunnypilot.mici.onroad import road_camera
 from openpilot.selfdrive.ui.sunnypilot.mici.widgets.param_buttons import BigBoolParam, BigChoiceParam
 from openpilot.selfdrive.ui.ui_state import ui_state
 from openpilot.system.ui.lib.application import gui_app
@@ -122,6 +123,7 @@ def driving_screen_panel() -> SettingsPanel:
     BigConfirmationDialog("slide to\nreset today", gui_app.texture("icons_mici/settings/device/reboot.png", 64, 70), reset_today)))
   reset_btn.set_enabled(lambda: ui_state.is_offroad())
   return SettingsPanel([
+    BigChoiceParam("road\ncamera", road_camera.KEY, road_camera.CHOICES),  # the picture only, the model uses both cameras
     BigBoolParam("gps speed", "ShowGpsSpeed"),
     BigBoolParam("lead\ndistance", "ShowLeadDistance"),
     BigBoolParam("brake dot", "ShowBrakeDot"),

@@ -53,6 +53,7 @@ inline static std::unordered_map<std::string, ParamKeyAttributes> keys = {
     {"ClosingWarningAppear", {PERSISTENT | BACKUP, BOOL, "1"}},  // closing warning: also chime when a car appears ahead while the driver looks away
     {"CellularModem", {PERSISTENT | BACKUP, BOOL, "1"}},  // fork: off powers the LTE modem down (modem.py), for a device without a data plan
     {"ShowRadarDot", {PERSISTENT | BACKUP, BOOL, "1"}},  // driving screen: yellow dot where the radar has its lead (radar_dot.py)
+    {"RoadCameraView", {PERSISTENT | BACKUP, INT, "0"}},  // driving screen picture: 0 auto (stock), 1 normal, 2 wide camera (road_camera.py)
     {"ClosingWarningRawRadar", {PERSISTENT | BACKUP, BOOL, "1"}},  // closing warning: the radar's raw lead (0.05 m, rel speed, 50 Hz) instead of the dashboard distance
     {"AutoHugMinSpeed", {PERSISTENT | BACKUP, INT, "50"}},  // km/h, auto hug starts from this speed and stops 10 km/h below it
     {"AutoHugPause", {CLEAR_ON_MANAGER_START | CLEAR_ON_OFFROAD_TRANSITION, BOOL, "0"}},  // set by the UI arrow tap, modeld pauses until a lane change and clears it

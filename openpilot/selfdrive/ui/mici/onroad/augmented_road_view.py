@@ -24,6 +24,7 @@ if gui_app.sunnypilot_ui():
   from openpilot.selfdrive.ui.sunnypilot.mici.onroad.hug_screen import HugScreen
   from openpilot.selfdrive.ui.sunnypilot.mici.onroad import compact_alerts
   from openpilot.selfdrive.ui.sunnypilot.ui_state import OnroadTimerStatus
+  from openpilot.selfdrive.ui.sunnypilot.mici.onroad.road_camera import RoadCameraChoice
 
 OpState = log.SelfdriveState.OpenpilotState
 CALIBRATED = log.ExtrinsicsCalibration.Status.calibrated
@@ -61,6 +62,7 @@ class AugmentedRoadView(CameraView):
     self._confidence_ball = ConfidenceBall()
     self._sidebar_widgets = MiciSidebarWidgets(self._confidence_ball) if gui_app.sunnypilot_ui() else None
     self._hug_screen = HugScreen() if gui_app.sunnypilot_ui() else None  # pull down to hug a lane line
+    self._road_camera = RoadCameraChoice(ui_state.params) if gui_app.sunnypilot_ui() else None  # auto / normal / wide picture
     self._offroad_label = UnifiedLabel("start the car to\nuse sunnypilot", 54, FontWeight.DISPLAY,
                                        text_color=rl.Color(255, 255, 255, int(255 * 0.9)),
                                        alignment=TextAlignment.CENTER,
@@ -196,6 +198,8 @@ class AugmentedRoadView(CameraView):
         target = self.stream_type
     else:
       target = NARROW_ROAD_CAM
+    if self._road_camera is not None:
+      target = self._road_camera.stream(target, NARROW_ROAD_CAM, WIDE_CAM, WIDE_CAM in self.available_streams)
 
     if self.stream_type != target:
       self.switch_stream(target)
