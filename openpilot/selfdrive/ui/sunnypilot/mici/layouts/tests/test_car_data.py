@@ -181,7 +181,7 @@ class TestCarData(unittest.TestCase):
     assert self.mod.hv_text(251.3, -40.0) == "251 V   40.0 A   10.1 kW"  # charging: no sign, the colour says it
     assert self.mod.hv_text(248.0, None) == "248 V" and self.mod.hv_text(None, 3.0) == "--"
     item = self.mod.hv_item([_Obj(key="diag_hv_v", value=248.0, valid=True), _Obj(key="diag_hv_a", value=1.5, valid=False)])
-    assert item.wide and item.valid and item.text == "248 V" and item.label == "HV battery"
+    assert item.wide and item.valid and item.text == "248 V" and item.label == "HV Batt"
     assert self.mod.hv_item([]).text == "--" and not self.mod.hv_item([]).valid
     assert self.mod.hv_flow(-30.0) == "charging" and self.mod.hv_flow(25.0) == "discharging"
     assert self.mod.hv_flow(1.5) is None and self.mod.hv_flow(None) is None  # parked in READY: white

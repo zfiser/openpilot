@@ -20,4 +20,4 @@ def test_line_beyond_the_path_or_empty():
 
 
 def test_thickness():
-  assert thickness(5.0) == 10.0 and thickness(200.0) == 5.0 and 5.0 < thickness(50.0) < 10.0
+  assert thickness(5.0) == 5.0 and thickness(200.0) == 2.5 and 2.5 < thickness(50.0) < 5.0

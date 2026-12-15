@@ -21,7 +21,7 @@ from openpilot.selfdrive.ui.sunnypilot.mici.layouts.car_data import (GREEN, LABE
 from openpilot.system.ui.lib.application import FontWeight, gui_app
 from openpilot.system.ui.lib.text_measure import measure_text_cached
 from openpilot.system.ui.widgets import Widget
-from openpilot.system.ui.widgets.scroller import Scroller
+from openpilot.selfdrive.ui.sunnypilot.mici.widgets.anchor_scroller import AnchoredScroller
 
 BALL_G = 0.6  # g at the edge of the ball (normal driving stays under 0.3, the inner ring)
 RING_G = 0.3
@@ -199,7 +199,7 @@ class _CompassTileRow(_TileRow):
                        rl.Vector2(cx - t * 0.6, cy - r - t * 0.2), AMBER)                       # on screen, else culled
 
 
-class MiciSensorsLayout(Scroller):
+class MiciSensorsLayout(AnchoredScroller):
   """Swipe page with the device's own sensors: the tiles, then the device panel (the g-ball first, when G_METER_ENABLED)."""
 
   def __init__(self):
@@ -220,6 +220,10 @@ class MiciSensorsLayout(Scroller):
     for widget in (self._gmeter, *self._rows, self._device):
       if widget is not None:
         self._scroller.add_widget(widget)
+
+  def _section_starts(self) -> list:
+    """Page anchors: the g-ball (when enabled), the tiles, the device panel."""
+    return [w for w in (self._gmeter, self._rows[0], self._device) if w is not None]
 
   def tick(self) -> None:
     """Every UI frame, from the main layout (also while the page is hidden): keeps the drive's peaks."""

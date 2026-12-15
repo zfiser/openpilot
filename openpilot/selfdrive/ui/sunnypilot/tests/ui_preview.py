@@ -60,7 +60,8 @@ SCENARIOS["lane_turn"] = ("lateral only, lane turn (small indicator, no alert)",
                           [("odometer", "Odometer", 54321.0, "km", True), ("rpm", "Engine RPM", 1800.0, "rpm", True)], 0.9, True,
                           "Turning Right")
 SCENARIOS["no_car_data"] = ("no car data (car off / disconnected)", False, False, False, [], 0.9, False)  # empty panels
-SCENARIOS["ecu_data"] = ("ECU data", True, False, False, DIAG_ITEMS, 0.9, True)  # steering (lateral only): the hug arrow can show
+SCENARIOS["ecu_data"] = ("ECU data", True, False, False, [*DIAG_ITEMS, ("lead_distance", "Lead distance", 16.0, "m", True)],  # a car ahead
+                          0.9, True)  # steering (lateral only): the hug arrow can show
 
 # radar marker shapes on the same road: far (the recorded car at 69 m) and close (8 m, closing 3 m/s: orange, decimal distance)
 CLOSE = {"radar_distance": 8.0, "radar_rel_speed": -3.0, "lead_distance": 8.0, "lead": {"dRel": 8.0, "yRel": 0.13, "vRel": -3.0}}
@@ -96,6 +97,18 @@ def send_sensors(pm: PubMaster, t: float) -> None:
   pm.send('soundPressure', sp)
 
 
+TRIP_SEED = (14200.0, 5040.0)  # the demo drive so far, m and s: the trip line reads 14km|1:24
+
+
+def seed_trip(layout, every_frame: bool) -> None:
+  """Start the trip line at TRIP_SEED (the shots keep it there, the live preview counts on from it)."""
+  trip = getattr(layout._car_onroad_layout, "_hud_renderer", None)
+  trip = getattr(trip, "_trip", None)
+  if trip is not None and trip._started and (every_frame or not getattr(trip, "_seeded", False)):
+    trip._meters, trip._seconds = TRIP_SEED
+    trip._seeded = True
+
+
 def save_shots(out_dir: str, layout, pm: PubMaster, ui_state) -> None:
   from openpilot.system.ui.lib.application import gui_app
   from openpilot.selfdrive.ui.sunnypilot.mici.onroad.radar_dot import STYLE as RADAR_STYLE
@@ -116,6 +129,8 @@ def save_shots(out_dir: str, layout, pm: PubMaster, ui_state) -> None:
       plan.append((scenario, idx, "road_downhill", layout._car_onroad_layout))  # the inclinometer at -5 %
       plan.append((scenario, idx, "data_hv", layout._car_data_layout))  # the third row: the wide HV battery tile
       plan.append((scenario, idx, "data_bottom", layout._car_data_layout))  # the odometer under the panels
+      for kind in ("sent", "ok", "miss"):  # the request pulse dot top right, just lit (plus an 8x zoom of the corner)
+        plan.append((scenario, idx, f"data_link_{kind}", layout._car_data_layout))
       plan.append((scenario, idx, "hug_arrow_left", layout._car_onroad_layout))  # the oil line next to the left hug arrow
       plan.append((scenario, idx, "sensors", layout._sensors_layout))  # last in the plan: the g trail has the whole run
       plan.append((scenario, idx, "sensors_tiles", layout._sensors_layout))
@@ -138,6 +153,7 @@ def save_shots(out_dir: str, layout, pm: PubMaster, ui_state) -> None:
     hug_msg.modelDataV2SP.hugAuto = page_name == "hug_arrow_right"
     pm.send('modelDataV2SP', hug_msg)
     ui_state.update()
+    seed_trip(layout, every_frame=True)
     road_view = layout._car_onroad_layout
     road_view._model_renderer.radar_dot.style = scenario[9] if len(scenario) > 9 else RADAR_STYLE
     if len(scenario) > 8 and scenario[8] == "road" and road_view._content_rect.width > 0:
@@ -168,6 +184,15 @@ def save_shots(out_dir: str, layout, pm: PubMaster, ui_state) -> None:
       target = data._rows[2] if page_name == "data_hv" and len(data._rows) > 2 else (data._bottom_rows or [None])[0]
       if target is not None:
         data._scroller.scroll_to(target.rect.y - data._scroller.rect.y - data._pad)
+    if page_name.startswith("data_link") and wait == 60:
+      data = layout._car_data_layout
+      if data._rows:  # back to the top (scroll_to is relative)
+        data._scroller.scroll_to(data._rows[0].rect.y - data._scroller.rect.y - data._pad)
+    if page_name.startswith("data_link") and wait == 117:
+      from openpilot.selfdrive.ui.sunnypilot.mici.layouts import link_dot as _ld
+      dot = layout._car_data_layout._link_dot
+      dot._kind = {"sent": _ld.SENT_KEY, "ok": _ld.OK_KEY, "miss": _ld.MISS_KEY}[page_name.rsplit("_", 1)[1]]
+      dot._at = time.monotonic()  # lit a few frames before the shot (the screen saved is the last frame drawn)
     if wait % 10 == 0:  # the main layout scrolls back to the road view by itself, keep asking for the page
       layout._scroll_to(page)
     wait += 1
@@ -176,6 +201,12 @@ def save_shots(out_dir: str, layout, pm: PubMaster, ui_state) -> None:
       path = os.path.join(out_dir, f"{shot}.png")
       image = rl.load_image_from_screen()
       rl.export_image(image, path)
+      if page_name.startswith("data_link"):
+        corner = rl.image_copy(image)
+        rl.image_crop(corner, rl.Rectangle(image.width - 64, 0, 64, 32))
+        rl.image_resize_nn(corner, 64 * 8, 32 * 8)
+        rl.export_image(corner, path.replace(".png", "_zoom.png"))
+        rl.unload_image(corner)
       rl.unload_image(image)
       print("saved", path, "-", scenario[0])
       step, wait = step + 1, 0
@@ -187,6 +218,7 @@ def save_shots(out_dir: str, layout, pm: PubMaster, ui_state) -> None:
 def main() -> None:
   parser = argparse.ArgumentParser()
   parser.add_argument("--shots", metavar="DIR", help="render all scenarios headless and save PNGs")
+  parser.add_argument("--ecu-data", action="store_true", help="start with the ECU data scenario (all car data panels)")
   parser.add_argument("--metric", action="store_true", help="start with the metric unit setting on (distances in m, not ft)")
   args = parser.parse_args()
 
@@ -221,14 +253,14 @@ def main() -> None:
       gui_app.close()
       return
 
-    scenario = SCENARIOS[rl.KeyboardKey.KEY_TWO]  # starts with a lead car so the distance in the bottom corner shows
+    scenario = SCENARIOS["ecu_data" if args.ecu_data else rl.KeyboardKey.KEY_TWO]  # a lead car: the distance in the corner shows
     print("scenarios:", ", ".join(f"{i}={v[0]}" for i, v in enumerate(SCENARIOS.values(), 1)))
 
     start = time.monotonic()
     network_idx = 0
     for _ in gui_app.render():
       for key, value in SCENARIOS.items():
-        if rl.is_key_pressed(key):
+        if isinstance(key, int) and rl.is_key_pressed(key):  # the named scenarios have no key (shots only)
           scenario = value
           print("scenario:", value[0])
       if rl.is_key_pressed(rl.KeyboardKey.KEY_M):
@@ -239,6 +271,7 @@ def main() -> None:
         print("network:", NETWORKS[network_idx][0])
       send_state(pm, scenario, time.monotonic() - start, NETWORKS[network_idx][1])
       ui_state.update()
+      seed_trip(layout, every_frame=False)
 
 
 if __name__ == "__main__":

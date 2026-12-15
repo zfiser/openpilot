@@ -46,6 +46,27 @@ def animate_item(item, t: float):
   return key, label, value + wobble + (t * 0.01 if key == "odometer" else 0.0), unit, valid
 
 
+LINK_PATTERN = (0.15,) * 7 + (None,)  # the fake ECU requests: 7 answered after 0.15 s, then one without reply (red after 1 s)
+LINK_GAP = 0.15  # s from an outcome to the next request
+
+
+def link_counts(t: float) -> tuple[int, int, int]:
+  """The reader's request counters (sent, answered, missed) at t seconds, for the pulse dot of the car data page."""
+  times = [d if d is not None else 1.0 for d in LINK_PATTERN]
+  cycle = sum(times) + LINK_GAP * len(times)
+  n, rest = divmod(max(t, 0.0), cycle)
+  sent, ok, miss = int(n) * len(times), int(n) * (len(times) - 1), int(n)
+  at = 0.0
+  for d, took in zip(LINK_PATTERN, times, strict=True):
+    if rest < at:
+      break
+    sent += 1
+    if rest >= at + took:
+      ok, miss = (ok + 1, miss) if d is not None else (ok, miss + 1)
+    at += took + LINK_GAP
+  return sent, ok, miss
+
+
 def build_state(scenario, t: float | None = None, network_type=log.DeviceState.NetworkType.wifi) -> list:
   """The messages of one frame of a scenario. t is seconds since start for animated values, None gives fixed values
   (used for the screenshots)."""
@@ -63,6 +84,9 @@ def build_state(scenario, t: float | None = None, network_type=log.DeviceState.N
   moving = (enabled or lat_only) and not stop
   if t is not None:
     items = [animate_item(item, t) for item in items]
+    if any(item[0].startswith("diag_") for item in items):  # the ECU reader is on: its request counters move
+      items = [*items, *((k, "", float(c), "", True) for k, c in zip(("diag_link_sent", "diag_link_ok", "diag_link_miss"),
+                                                                       link_counts(t), strict=True))]
   lead_distance = 32.4 if t is None else 32.0 + 18.0 * math.sin(t * 0.5)
   confidence = fixed_confidence if fixed_confidence is not None else (0.9 if t is None else 0.5 + 0.5 * math.sin(t * 0.3))  # sweeps green, orange, red
   steering_angle = 0.0 if t is None else 25.0 * math.sin(t * 0.4)

@@ -17,8 +17,9 @@ from openpilot.system.ui.lib.application import FontWeight, gui_app, TextAlignme
 from openpilot.system.ui.lib.text_measure import measure_text_cached
 from openpilot.system.ui.widgets import Widget
 from openpilot.system.ui.widgets.label import UnifiedLabel
-from openpilot.system.ui.widgets.scroller import Scroller
+from openpilot.selfdrive.ui.sunnypilot.mici.widgets.anchor_scroller import AnchoredScroller
 from openpilot.selfdrive.ui.sunnypilot.mici.layouts.diag_panels import PREFIX as DIAG_PREFIX, build_panels, placeholder_items
+from openpilot.selfdrive.ui.sunnypilot.mici.layouts.link_dot import LinkDot
 
 CAR_DATA_TIMEOUT = 15  # seconds without touching the page before the screen goes back, used while the global timeout is on its default
 ONE_DECIMAL_KEYS: set[str] = set()  # keys shown with one decimal place, none: the odometer only counts whole units
@@ -40,7 +41,9 @@ LABEL_COLOR = rl.Color(255, 255, 255, 140)
 VALUE_COLOR = rl.Color(255, 255, 255, 255)
 EMPTY_COLOR = rl.Color(255, 255, 255, 110)
 REFERENCE_HEIGHT = 240  # font sizes below are tuned for this screen height
-PAD_RATIO = 0.06  # of the screen height, between tiles and around the page; two rows of tiles fill the screen
+PAD_RATIO = 0.06  # of the screen height, between tiles and around the page; two rows of tiles fill the screen (sensors page)
+DATA_PAD_RATIO = 10 / 240  # the car data page is a little tighter, so its first screen holds two tile rows and the HV row
+HV_ROW_RATIO = 50 / 240  # the HV battery row: one line (label left, values right), the two tile rows above keep their fonts
 
 
 def page_timeout(global_timeout) -> int:
@@ -193,7 +196,7 @@ def hv_item(items: list):
   """The wide HV battery tile, always on the page ('--' without data)."""
   by_key = {i.key: i for i in items if i.key in HV_KEYS}
   volts, amps = (float(by_key[k].value) if k in by_key and by_key[k].valid else None for k in HV_KEYS)
-  return SimpleNamespace(key="hv_battery", label="HV battery", value=volts or 0.0, unit="V", valid=volts is not None,
+  return SimpleNamespace(key="hv_battery", label="HV Batt", value=volts or 0.0, unit="V", valid=volts is not None,
                          text=hv_text(volts, amps), wide=True, flow=hv_flow(amps))
 
 
@@ -312,7 +315,7 @@ AMPS_IDLE = 0.5  # A, a smaller 12 V current is shown white (neither charging no
 PAIR_SIZE = 30  # font size of the label / value lines of a panel (at the 240 px reference height); read in a moving car
 PAIR_LINE = 1.36  # line height in font sizes
 TITLE_SIZE, BIG_SIZE = 26, 40
-TYRE_NAME, TYRE_TEMP, TYRE_PRESSURE = 24, 40, 30  # the pressure goes under the temperature, both large
+TYRE_NAME, TYRE_TEMP, TYRE_PRESSURE = 28, 40, 30  # FL left of the temperature, the pressure under the temperature
 
 
 def _text_width(font, text: str, size: float) -> float:
@@ -358,7 +361,7 @@ class _PanelRow(Widget):
     self._columns = 2 if panel.pairs and self._fits_two_columns(panel) else 1
     content = pad * 0.9 + TITLE_SIZE * 1.25 * s + (BIG_SIZE * 1.2 * s if panel.big else 0.0) + pad
     if panel.grid:
-      content += 2 * (TYRE_NAME + TYRE_TEMP + TYRE_PRESSURE) * 1.12 * s
+      content += 2 * (TYRE_TEMP + TYRE_PRESSURE) * 1.15 * s
     elif panel.pairs:
       rows = (len(panel.pairs) + self._columns - 1) // self._columns
       content += rows * PAIR_SIZE * PAIR_LINE * s
@@ -389,13 +392,14 @@ class _PanelRow(Widget):
       y += BIG_SIZE * 1.2 * s
     if p.grid:
       cell_w = inner_w / 2
-      cell_h = (TYRE_NAME + TYRE_TEMP + TYRE_PRESSURE) * 1.12 * s
+      cell_h = (TYRE_TEMP + TYRE_PRESSURE) * 1.15 * s
+      # FL / FR / RL / RR on the left of the temperature line, the temperature and the pressure under it in one column
+      name_w = max(_text_width(self._font, name, int(TYRE_NAME * s)) for name, _, _ in p.grid) + TYRE_NAME * 0.45 * s
       for i, (name, pressure, temp) in enumerate(p.grid):
         cx, cy = x + (i % 2) * cell_w, y + (i // 2) * cell_h
-        # the temperature is the news (the dash shows the pressures): big and white, the pressure under it
-        self._text(name, cx, cy, TYRE_NAME * s, LABEL_COLOR)
-        self._text(temp, cx, cy + TYRE_NAME * 1.1 * s, TYRE_TEMP * s, VALUE_COLOR, bold=True)
-        self._text(pressure, cx, cy + (TYRE_NAME + TYRE_TEMP) * 1.1 * s, TYRE_PRESSURE * s, LABEL_COLOR)
+        self._text(name, cx, cy + (TYRE_TEMP - TYRE_NAME) * 0.6 * s, TYRE_NAME * s, LABEL_COLOR)
+        self._text(temp, cx + name_w, cy, TYRE_TEMP * s, VALUE_COLOR, bold=True)
+        self._text(pressure, cx + name_w, cy + TYRE_TEMP * 1.1 * s, TYRE_PRESSURE * s, VALUE_COLOR)
       return
     size = PAIR_SIZE * s
     line = size * PAIR_LINE
@@ -425,6 +429,10 @@ class _TileRow(Widget):
   def set_items(self, items: list) -> None:
     self._items = items
 
+  def set_height(self, height: float) -> None:
+    if height != self._rect.height:
+      self.set_rect(rl.Rectangle(self._rect.x, self._rect.y, self._rect.width, height))
+
   def _labels(self, key: str) -> tuple[UnifiedLabel, UnifiedLabel]:
     if key not in self._cache:
       self._cache[key] = (UnifiedLabel("", self._label_size, FontWeight.MEDIUM, LABEL_COLOR, wrap_text=False),
@@ -440,6 +448,9 @@ class _TileRow(Widget):
     label_h = self._label_size * 1.3
     value_h = self._value_size * 1.2
     top = max((rect.height - label_h - value_h) / 2, inner * 0.5)
+    if len(self._items) == 1 and getattr(self._items[0], "wide", False):
+      self._render_line(rect, self._items[0], rect.width - pad * 2, inner)
+      return
     for col, item in enumerate(self._items):
       tile = rl.Rectangle(rect.x + pad + col * (tile_w + pad), rect.y, tile_w, rect.height)
       rl.draw_rectangle_rounded(tile, 0.18, 8, TILE_COLOR)
@@ -477,12 +488,33 @@ class _TileRow(Widget):
         x = tile.x + inner + measure_text_cached(self._value_font, text, size).x + gap
         rl.draw_text_ex(self._value_font, amps_text, rl.Vector2(round(x), round(value_y)), size, 0, color)  # top, as the label
 
+  def _render_line(self, rect: rl.Rectangle, item, tile_w: float, inner: float) -> None:
+    """A wide tile on one line (the HV battery): the label on the left, the value right-aligned, smaller if it is long."""
+    tile = rl.Rectangle(rect.x + self._pad, rect.y, tile_w, rect.height)
+    rl.draw_rectangle_rounded(tile, 0.3, 8, TILE_COLOR)
+    label, value = self._labels(item.key)
+    label.set_text(item.label)
+    text = item.text if getattr(item, "text", None) is not None else format_value(item.value, item.unit, item.valid)
+    label_w = _text_width(gui_app.font(FontWeight.MEDIUM), item.label, self._label_size)
+    room = tile.width - inner * 2 - label_w - self._value_size * 0.5
+    size = self._value_size
+    while size > self._value_size * 0.6 and measure_text_cached(self._value_font, text, size).x > room:
+      size -= 1
+    value.set_text(text)
+    value.set_font_size(size)
+    flow = getattr(item, "flow", None)
+    value.set_text_color(CHARGING_COLOR if flow == "charging" else DRAINING_COLOR if flow == "discharging" else VALUE_COLOR)
+    label_h, value_h = self._label_size * 1.3, size * 1.2
+    label.render(rl.Rectangle(tile.x + inner, tile.y + (tile.height - label_h) / 2, label_w + 2, label_h))
+    value_w = measure_text_cached(self._value_font, text, size).x
+    value.render(rl.Rectangle(tile.x + tile.width - inner - value_w - 2, tile.y + (tile.height - value_h) / 2, value_w + 4, value_h))
+
   def _width_of(self, text: str, amps_text: str | None, size: int, gap: float) -> float:
     w = measure_text_cached(self._value_font, text, size).x
     return w + gap + measure_text_cached(self._value_font, amps_text, size).x if amps_text else w
 
 
-class MiciCarDataLayout(Scroller):
+class MiciCarDataLayout(AnchoredScroller):
   """Swipe page listing whatever extra car data the brand specific car state extension reports. Tiles keep their size,
   more tiles than fit make the page scroll vertically."""
 
@@ -490,8 +522,10 @@ class MiciCarDataLayout(Scroller):
     height = gui_app.height
     self._width = gui_app.width
     self._scale = height / REFERENCE_HEIGHT
-    self._pad = height * PAD_RATIO
-    self._tile_height = (height - 3 * self._pad) / 2  # two rows fill the screen, more rows scroll
+    self._pad = height * DATA_PAD_RATIO
+    self._hv_height = height * HV_ROW_RATIO
+    self._tile_height = (height - 4 * self._pad - self._hv_height) / 2  # two tile rows and the HV row fill the screen
+    self._panel_height = height - 2 * self._pad  # an ECU panel fills the screen (at least)
     super().__init__(horizontal=False, spacing=int(self._pad), pad=int(self._pad), scroll_indicator=False, edge_shadows=False)
 
     self._empty = UnifiedLabel("no car data available", int(30 * self._scale), FontWeight.MEDIUM, EMPTY_COLOR,
@@ -505,7 +539,12 @@ class MiciCarDataLayout(Scroller):
     self._stored: list = []
     self._stored_time = -10.0
     self._focus_time = -FOCUS_TOUCH
+    self._link_dot = LinkDot()  # pulses with each ECU data request: white sent, green answered, red no reply
     ui_state.add_offroad_transition_callback(self._on_started_change)
+
+  def _section_starts(self) -> list:
+    """Page anchors: the tiles, then each ECU panel (the odometer belongs to the last one)."""
+    return [*self._rows[:1], *self._panel_rows]
 
   def _on_started_change(self) -> None:
     if not ui_state.started:  # a drive ended (also called once at the UI start: nothing new then, nothing written)
@@ -522,6 +561,7 @@ class MiciCarDataLayout(Scroller):
 
   def _update_state(self) -> None:
     live = get_items(ui_state.sm)
+    self._link_dot.update(live, time.monotonic())
     items = live or self._stored_items()
     # every ECU panel always shows, empty ('--') until its first value arrives (car off, or the start of a drive: the tyre
     # module often needs a few tries), so the page keeps its layout; a placeholder never covers a real value
@@ -554,7 +594,7 @@ class MiciCarDataLayout(Scroller):
       self._rows.append(_TileRow(self._width, self._tile_height, self._pad, self._scale, self._label_cache))
     del self._rows[len(rows):]
     while len(self._panel_rows) < len(panels):
-      self._panel_rows.append(_PanelRow(self._width, self._tile_height * 2 + self._pad, self._pad, self._scale))
+      self._panel_rows.append(_PanelRow(self._width, self._panel_height, self._pad, self._scale))
     del self._panel_rows[len(panels):]
     layout_key = (len(rows), len(panels), len(bottom_rows))
     if layout_key != self._layout_key:  # rebuild the scroller only when the number of rows or panels changes
@@ -564,6 +604,7 @@ class MiciCarDataLayout(Scroller):
         self._scroller.add_widget(widget)
     for row, chunk in zip(self._rows, rows, strict=True):
       row.set_items(chunk)
+      row.set_height(self._hv_height if len(chunk) == 1 and getattr(chunk[0], "wide", False) else self._tile_height)
     for row, panel in zip(self._panel_rows, panels, strict=True):
       row.set_panel(panel)
     for row, chunk in zip(self._bottom_rows, bottom_rows, strict=True):
@@ -575,6 +616,7 @@ class MiciCarDataLayout(Scroller):
       self._empty.render(rect)
       return
     self._scroller.render(rect)
+    self._link_dot.render(rect, time.monotonic())
     # the page is on screen (in view, not mid-swipe away; any scroll position, the panels too): the car process then reads
     # the 12 V current, transaxle oil and HV battery every second or faster and the tyres every 10 s
     on_screen = abs(rect.x) < rect.width / 2

@@ -27,8 +27,9 @@ WHITE = rl.Color(255, 255, 255, 220)
 # white when the gap is fine (green would blend with the green lane lines and path), orange / red as the number
 COLORS = {GREEN: WHITE, ORANGE: rl.Color(255, 150, 30, 235), RED: rl.Color(255, 64, 64, 235)}
 OUTLINE = rl.Color(0, 0, 0, 150)
-THICK_NEAR, THICK_FAR = 10.0, 5.0  # px at 10 m and at 100 m (a far line near the horizon must still show)
-POST = 1.8  # the end posts stand this many line thicknesses above the line
+THICK_NEAR, THICK_FAR = 5.0, 2.5  # px at 10 m and at 100 m (thin: a hint, not a wall; 15 Dec, was 10 / 5)
+POST = 2.5  # the end posts stand this many line thicknesses above the line
+OUTLINE_EXTRA = 2.0  # px, the dark edge around the line and posts (was 4)
 
 
 def line_points(distance: float, path: np.ndarray, z_offset: float) -> np.ndarray | None:
@@ -78,7 +79,7 @@ class BrakeLine:
       color = COLORS.get(self._level, WHITE)
       t = thickness(distance)
       posts = [(p, rl.Vector2(p.x, p.y - t * POST)) for p in (a, b)]  # short posts at both ends: reads as a line, not a crack
-      for c, w in ((OUTLINE, t + 4.0), (color, t)):
+      for c, w in ((OUTLINE, t + OUTLINE_EXTRA), (color, t)):
         rl.draw_line_ex(a, b, w, c)
         for bottom, top in posts:
           rl.draw_line_ex(bottom, top, w * 0.8, c)

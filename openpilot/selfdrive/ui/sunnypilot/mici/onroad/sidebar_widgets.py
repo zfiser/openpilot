@@ -32,6 +32,11 @@ LEAD_GAP = 0
 BRAKE_DOT_RADIUS = 5  # a 10 px dot
 BRAKE_DOT_GAP = 9  # between the dot and the GPS speed digits
 BRAKE_DOT_COLOR = rl.Color(255, 90, 0, 255)
+SPEED_UNIT_GAP = 4  # px between the GPS speed digits and the unit stacked after them: km over a bar over h (user, 15 Dec)
+SPEED_UNIT_BAR = 2  # px, the bar between km and h
+SPEED_UNIT_BAR_GAP = 3  # px above and below the bar
+GLYPH_TOP, GLYPH_BOTTOM = 12 / 56, 51 / 56  # the digits (and k, h) inside the text box, as a share of the font size (measured on the preview)
+DISTANCE_UNIT_GAP = 3  # px between the lead / stopping distance and its small unit (m, ft), as big as the speed's km / h
 SPEED_BOTTOM_MARGIN = 10  # the text box has some padding below the digits, this lines them up with the wheel icon
 STOP_FONT_SIZE = LEAD_FONT_SIZE  # the stopping distance above the lead distance, as big, no unit (the symbol tells them apart)
 STOP_GAP = 0  # px between the stopping distance and the lead distance's place (kept free also without a lead)
@@ -88,7 +93,7 @@ class MiciSidebarWidgets(Widget):
     text = stop_distance_text(ui_state.sm, ui_state.started_frame, ui_state.is_metric)
     if text is None:
       return
-    number = text.split(" ")[0]
+    number, _, unit = text.partition(" ")
     # green / orange / red: the radar gap against the gap needed behind a braking car ahead, white without one (stop_distance)
     self._stop_level = gap_level(moving_speed(ui_state.sm, ui_state.started_frame) or 0.0,
                                  lead_distance(ui_state.sm, ui_state.started_frame),
@@ -99,8 +104,7 @@ class MiciSidebarWidgets(Widget):
     lead_h = measure_text_cached(font, "0", LEAD_FONT_SIZE).y
     number_size = measure_text_cached(font, number, STOP_FONT_SIZE)
     y = rect.y + rect.height - SPEED_BOTTOM_MARGIN - speed_h - LEAD_GAP - lead_h - STOP_GAP - number_size.y
-    number_x = rect.x + rect.width - SPEED_RIGHT_MARGIN - number_size.x
-    rl.draw_text_ex(font, number, rl.Vector2(number_x, y), STOP_FONT_SIZE, 0, color)
+    number_x = self._draw_value_with_unit(number, unit or "m", rect.x + rect.width - SPEED_RIGHT_MARGIN, y, STOP_FONT_SIZE, color)
     self._draw_brake_symbol(number_x - STOP_ICON_GAP - STOP_ICON_R * 1.6, y + number_size.y * 0.52, color)
 
   def _draw_brake_symbol(self, cx: float, cy: float, color: rl.Color) -> None:
@@ -112,17 +116,48 @@ class MiciSidebarWidgets(Widget):
     rl.draw_rectangle_rec(rl.Rectangle(cx - 1.1, cy - r * 0.55, 2.2, r * 0.65), color)  # the '!'
     rl.draw_circle_v(rl.Vector2(cx, cy + r * 0.4), 1.2, color)
 
+  def _unit_size(self) -> int:
+    """The font size of the speed's km and h (two lines and the bar as tall as the digits); the distances' units use it too."""
+    glyph = GLYPH_BOTTOM - GLYPH_TOP
+    return int(round((glyph * SPEED_FONT_SIZE - 2 * SPEED_UNIT_BAR_GAP - SPEED_UNIT_BAR) / (2 * glyph)))
+
+  def _draw_value_with_unit(self, number: str, unit: str, right: float, y: float, size: int, color: rl.Color) -> float:
+    """number at size and a small unit after it, right aligned at right, the unit on the number's baseline. Returns the
+    number's left edge."""
+    small = self._unit_size()
+    unit_w = measure_text_cached(self._speed_font, unit, small).x
+    number_w = measure_text_cached(self._speed_font, number, size).x
+    number_x = right - unit_w - DISTANCE_UNIT_GAP - number_w
+    rl.draw_text_ex(self._speed_font, number, rl.Vector2(number_x, y), size, 0, color)
+    rl.draw_text_ex(self._speed_font, unit, rl.Vector2(right - unit_w, y + GLYPH_BOTTOM * (size - small)), small, 0, color)
+    return number_x
+
   def _draw_gps_speed(self, rect: rl.Rectangle) -> None:
     """Right aligned in the bottom right corner of the screen, a number without a unit."""
     speed = gps_speed(ui_state.sm, ui_state.is_metric) if self._options.enabled(display_options.GPS_SPEED) else None
     text = str(speed) if speed is not None else "0"  # the dot keeps its place without a GPS fix
     measured = measure_text_cached(self._speed_font, text, SPEED_FONT_SIZE)
-    pos = rl.Vector2(rect.x + rect.width - SPEED_RIGHT_MARGIN - measured.x, rect.y + rect.height - SPEED_BOTTOM_MARGIN - measured.y)
+    # the unit as a small fraction after the number, as tall as the digits: the top of "km" level with their tops, the
+    # bottom of "h" on their baseline
+    unit_size = self._unit_size()
+    upper, lower = ("km", "h") if ui_state.is_metric else ("mi", "h")
+    upper_w = measure_text_cached(self._speed_font, upper, int(round(unit_size))).x
+    lower_w = measure_text_cached(self._speed_font, lower, int(round(unit_size))).x
+    unit_w = max(upper_w, lower_w)
+    unit_x = rect.x + rect.width - SPEED_RIGHT_MARGIN - unit_w
+    pos = rl.Vector2(unit_x - SPEED_UNIT_GAP - measured.x, rect.y + rect.height - SPEED_BOTTOM_MARGIN - measured.y)
     self._speed_left = pos.x
     self._speed_center_y = pos.y + measured.y * 0.55
     if speed is None:
       return
     rl.draw_text_ex(self._speed_font, text, pos, SPEED_FONT_SIZE, 0, WHITE)
+    size = int(round(unit_size))
+    top = pos.y + GLYPH_TOP * SPEED_FONT_SIZE - GLYPH_TOP * size
+    bottom = pos.y + GLYPH_BOTTOM * SPEED_FONT_SIZE - GLYPH_BOTTOM * size
+    bar_y = pos.y + (GLYPH_TOP + GLYPH_BOTTOM) / 2 * SPEED_FONT_SIZE - SPEED_UNIT_BAR / 2
+    rl.draw_text_ex(self._speed_font, upper, rl.Vector2(unit_x + (unit_w - upper_w) / 2, top), size, 0, WHITE)
+    rl.draw_rectangle_rec(rl.Rectangle(unit_x, bar_y, unit_w, SPEED_UNIT_BAR), WHITE)
+    rl.draw_text_ex(self._speed_font, lower, rl.Vector2(unit_x + (unit_w - lower_w) / 2, bottom), size, 0, WHITE)
 
   def _draw_lead_distance(self, rect: rl.Rectangle) -> None:
     """Metres to the lead above the GPS speed, red while the gap shrinks, green while it grows."""
@@ -134,9 +169,8 @@ class MiciSidebarWidgets(Widget):
     color = LEAD_CLOSING if trend == CLOSING else LEAD_OPENING if trend == OPENING else WHITE
     measured = measure_text_cached(self._speed_font, text, LEAD_FONT_SIZE)
     speed_height = measure_text_cached(self._speed_font, "0", SPEED_FONT_SIZE).y
-    pos = rl.Vector2(rect.x + rect.width - SPEED_RIGHT_MARGIN - measured.x,
-                     rect.y + rect.height - SPEED_BOTTOM_MARGIN - speed_height - LEAD_GAP - measured.y)
-    rl.draw_text_ex(self._speed_font, text, pos, LEAD_FONT_SIZE, 0, color)
+    y = rect.y + rect.height - SPEED_BOTTOM_MARGIN - speed_height - LEAD_GAP - measured.y
+    self._draw_value_with_unit(text, "m", rect.x + rect.width - SPEED_RIGHT_MARGIN, y, LEAD_FONT_SIZE, color)  # radar: metres
 
   def _draw_brake_dot(self, rect: rl.Rectangle) -> None:
     """A dot left of the GPS speed digits while the friction brakes (not regen) are slowing the car. It is kept out of the

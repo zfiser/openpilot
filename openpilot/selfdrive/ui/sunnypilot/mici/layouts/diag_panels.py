@@ -13,7 +13,7 @@ from types import SimpleNamespace
 
 PREFIX = "diag_"
 OIL_KEY = "diag_oil_temp"  # on the driving screen, not on a panel
-TYRES = (("fl", "Front left"), ("fr", "Front right"), ("rl", "Rear left"), ("rr", "Rear right"))
+TYRES = (("fl", "FL"), ("fr", "FR"), ("rl", "RL"), ("rr", "RR"))
 HV_TEMPS = tuple(f"diag_hv_temp{i}" for i in range(1, 7))
 CHARGING_A = 0.5  # A, more into the 12 V battery is charging, more out of it is draining
 
