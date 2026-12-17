@@ -248,9 +248,8 @@ class AugmentedRoadView(CameraView):
     self._driver_state_renderer.set_warning(warning and event in DM_ALERTS)
     self._driver_state_renderer.set_position(self._rect.x + 16, self._rect.y + 10)
     self._driver_state_renderer.render()
-    self._long_indicator.set_should_draw(not self._hud_renderer.drawing_top_icons())
-    self._long_indicator.set_has_lead(self._model_renderer.has_lead)
-    self._long_indicator.render(self._content_rect)
+    # no LongIndicator here: upstream's speed dial + follow distance is for its left panel and openpilot longitudinal
+    # (this car uses stock ACC); over the camera it sat in the middle of the road view
 
     self._hud_renderer.set_can_draw_top_icons(alert_to_render is None)
     # the lane-change strip leaves room for the rpm / oil / height lines under it
