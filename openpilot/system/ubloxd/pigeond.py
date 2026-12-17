@@ -27,6 +27,13 @@ UBLOX_SOS_NACK = b"\xb5\x62\x09\x14\x08\x00\x02\x00\x00\x00\x00\x00\x00\x00"
 UBLOX_BACKUP_RESTORE_MSG = b"\xb5\x62\x09\x14\x08\x00\x03"
 UBLOX_ASSIST_ACK = b"\xb5\x62\x13\x60\x08\x00"
 
+# fork: the last AssistNow download, kept for the next start (the chip loses everything at each power cycle and the network
+# often comes up many minutes into a drive). A double (unix time of the download) followed by the UBX messages.
+ASSIST_CACHE_KEY = "AssistNowCache"
+ASSIST_EPH_MAX_AGE = 4 * 3600  # s, ephemerides are only good for a few hours, older ones would mislead the chip
+ASSIST_ALM_MAX_AGE = 14 * 24 * 3600  # s, almanac, health, UTC and ionosphere data stay useful for weeks
+MGA_EPH = {(0x13, 0x00), (0x13, 0x06)}  # UBX-MGA-GPS and UBX-MGA-GLO: payload type 1 is an ephemeris
+
 def set_power(enabled: bool) -> None:
   gpio_init(GPIO.UBLOX_SAFEBOOT_N, True)
   gpio_init(GPIO.GNSS_PWR_EN, True)
@@ -60,18 +67,59 @@ def get_assistnow_messages() -> list[bytes]:
     raise RuntimeError("Neither AssistNowToken nor DongleId is configured")
 
   r.raise_for_status()
-  dat = r.content
+  # Skip MGA-INI messages; time from proxyserver is a stale cache
+  return [m for m in split_ubx(r.content) if m[2:4] != b"\x13\x40"]
 
-  # split up messages
+
+def split_ubx(dat: bytes) -> list[bytes]:
+  """Whole UBX messages one after another, as AssistNow sends them."""
   msgs = []
   while len(dat) > 0:
-    assert dat[:2] == b"\xB5\x62"
+    assert dat[:2] == b"\xB5\x62" and len(dat) >= 8
     msg_len = 6 + (dat[5] << 8 | dat[4]) + 2
-    # Skip MGA-INI messages; time from proxyserver is a stale cache
-    if dat[2:4] != b"\x13\x40":
-      msgs.append(dat[:msg_len])
+    assert len(dat) >= msg_len
+    msgs.append(dat[:msg_len])
     dat = dat[msg_len:]
   return msgs
+
+
+def is_ephemeris(msg: bytes) -> bool:
+  return (msg[2], msg[3]) in MGA_EPH and len(msg) > 6 and msg[6] == 0x01
+
+
+def pack_assist_cache(msgs: list[bytes], now: float) -> bytes:
+  return struct.pack("<d", now) + b"".join(msgs)
+
+
+def cached_assist_messages(blob: bytes | None, now: float) -> list[bytes]:
+  """The kept messages still worth sending: none when too old or broken, without ephemerides after a few hours."""
+  if not blob or len(blob) < 8:
+    return []
+  age = now - struct.unpack("<d", blob[:8])[0]
+  if not 0 <= age < ASSIST_ALM_MAX_AGE:
+    return []
+  try:
+    msgs = split_ubx(blob[8:])
+  except (AssertionError, IndexError):
+    return []
+  return [m for m in msgs if age < ASSIST_EPH_MAX_AGE or not is_ephemeris(m)]
+
+
+def save_assist_cache(msgs: list[bytes]) -> None:
+  try:
+    Params().put(ASSIST_CACHE_KEY, pack_assist_cache(msgs, datetime.now(UTC).timestamp()))
+  except Exception:
+    cloudlog.exception("failed to keep the AssistNow data")
+
+
+def send_cached_assist(pigeon: "TTYPigeon") -> None:
+  """After the time and position: the AssistNow data of an earlier drive, so the chip knows which satellites to look for."""
+  msgs = cached_assist_messages(Params().get(ASSIST_CACHE_KEY), datetime.now(UTC).timestamp())
+  if not msgs:
+    return
+  for msg in msgs:
+    pigeon.send_with_ack(msg, ack=UBLOX_ASSIST_ACK)
+  cloudlog.warning(f"sent {len(msgs)} kept AssistNow messages ({sum(map(is_ephemeris, msgs))} ephemerides)")
 
 
 class TTYPigeon:
@@ -306,10 +354,14 @@ def send_time_and_position(pigeon: TTYPigeon) -> bool:
   try:
     send_time(pigeon)
     send_position(pigeon)
-    return True
   except Exception:
     cloudlog.exception("failed to send time and position to ublox")
     return False
+  try:
+    send_cached_assist(pigeon)
+  except Exception:
+    cloudlog.exception("failed to send the kept AssistNow data to ublox")
+  return True
 
 def run_receiving(duration: int = 0):
   pm = messaging.PubMaster(['ubloxRaw'])
@@ -331,6 +383,7 @@ def run_receiving(duration: int = 0):
       if system_time_valid() and sm['deviceState'].networkType != log.DeviceState.NetworkType.none:
         try:
           assist_messages = get_assistnow_messages()
+          save_assist_cache(assist_messages)
         except Exception:
           cloudlog.warning("failed to get AssistNow messages")
       time.sleep(10.)
