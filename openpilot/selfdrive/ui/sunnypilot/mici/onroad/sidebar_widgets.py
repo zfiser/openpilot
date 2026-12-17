@@ -23,7 +23,6 @@ from openpilot.system.ui.lib.text_measure import measure_text_cached
 from openpilot.system.ui.widgets import Widget
 
 WHITE = rl.Color(255, 255, 255, 255)
-BLACK = rl.Color(0, 0, 0, 255)
 TRAFFIC_RED = rl.Color(200, 32, 48, 255)
 LEAD_CLOSING = rl.Color(255, 64, 64, 255)
 LEAD_OPENING = rl.Color(64, 220, 96, 255)
@@ -68,7 +67,7 @@ class MiciSidebarWidgets(Widget):
       SIDE_PANEL_WIDTH,
       rect.height,
     )
-    rl.draw_rectangle(int(sidebar.x), int(sidebar.y), int(sidebar.width), int(sidebar.height), BLACK)
+    # no black fill: the widgets draw over the camera (2026-12-17, user wish)
 
     slot_height = sidebar.height / 3
     confidence_slot = rl.Rectangle(sidebar.x, sidebar.y, sidebar.width, slot_height)

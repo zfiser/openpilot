@@ -88,7 +88,7 @@ class AugmentedRoadView(CameraView):
         self._hug_screen.cancel_touch()  # the pages scroll
 
   def _handle_mouse_release(self, mouse_pos):
-    if self._hug_screen is not None and self._hug_screen.take_release(mouse_pos, self.rect, self._content_rect):
+    if self._hug_screen is not None and self._hug_screen.take_release(mouse_pos, self.rect, self._hug_arrow_rect()):
       return  # a pull down, a hug button or the hug arrow, not a tap that goes home
     super()._handle_mouse_release(mouse_pos)
 
@@ -191,7 +191,7 @@ class AugmentedRoadView(CameraView):
     self._bookmark_icon.render(self.rect)
 
   def _render_sp(self):
-    """fork: the sunnypilot layout as before 1.0: the camera on the left, our side panel (sidebar_widgets) on the right,
+    """fork: the sunnypilot layout as before 1.0: the camera on the whole screen, our widgets (sidebar_widgets) over its right edge,
     DMoji over the top left of the camera only when it turns yellow or red, the wheel only for a steer warning."""
     if not ui_state.started:
       rl.draw_rectangle_rec(self.rect, rl.BLACK)
@@ -208,10 +208,11 @@ class AugmentedRoadView(CameraView):
     alert_to_render, not_animating_out = self._alert_renderer.will_render()
     show_navigation = ui_state.navigation_enabled and ui_state.nav_destination_set and alert_to_render is None
 
+    # the camera fills the screen up to the right edge (no black strip): our right widgets draw over it like the left ones
     self._content_rect = rl.Rectangle(
       self.rect.x,
       self.rect.y,
-      self.rect.width - (PANEL_WIDTH if show_navigation else SIDE_PANEL_WIDTH),
+      self.rect.width - (PANEL_WIDTH if show_navigation else 0),
       self.rect.height,
     )
 
@@ -225,7 +226,7 @@ class AugmentedRoadView(CameraView):
     # Render the base camera view
     super()._render(self._content_rect)
     if self._hug_screen is not None:
-      self._hug_screen.render_arrow(self._content_rect)  # lowest layer: everything below draws over the arrow
+      self._hug_screen.render_arrow(self._hug_arrow_rect())  # lowest layer: everything below draws over the arrow
 
     # Draw all UI overlays
     self._model_renderer.render(self._content_rect)
@@ -275,7 +276,13 @@ class AugmentedRoadView(CameraView):
     if (border := self._confidence_ball.border_color()) is not None:
       rl.draw_rectangle_lines_ex(self.rect, 1, border)
     if self._hug_screen is not None:
-      self._hug_screen.render(self.rect, self._content_rect)
+      self._hug_screen.render(self.rect, self._hug_arrow_rect())
+
+  def _hug_arrow_rect(self) -> rl.Rectangle:
+    """The camera without our right widget column: the hug arrows stay clear of the ball and the speed."""
+    r = self._content_rect
+    full_width = r.x + r.width >= self.rect.x + self.rect.width  # no navigation panel on the right
+    return rl.Rectangle(r.x, r.y, r.width - (SIDE_PANEL_WIDTH if full_width else 0), r.height)
 
   def _render_offroad_text(self, rect: rl.Rectangle):
     rect = rl.Rectangle(rect.x + 8, rect.y + 8, rect.width - 16, rect.height - 16)
