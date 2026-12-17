@@ -12,6 +12,8 @@ import sys
 
 import raylib_nb as rl
 
+from openpilot.selfdrive.ui.sunnypilot import rl_compat
+
 from openpilot.common.prefix import OpenpilotPrefix
 
 
@@ -52,7 +54,7 @@ def main() -> None:
       if wait > 50:
         name = pages[step][0]
         image = rl.load_image_from_screen()
-        rl.export_image(image, os.path.join(out_dir, f"{name}.png"))
+        rl_compat.export_image(image, os.path.join(out_dir, f"{name}.png"))
         rl.unload_image(image)
         print("saved", name)
         gui_app.pop_widget()

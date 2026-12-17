@@ -148,6 +148,11 @@ class UIState(UIStateSP):
   def is_offroad(self) -> bool:
     return not self.started
 
+  @property
+  def started_frame(self) -> int:
+    """The SubMaster frame when this drive started (used by the sunnypilot driving screen extras)."""
+    return self._started_frame
+
   def received_since_started(self, service: str) -> bool:
     return self.sm.recv_frame[service] > self._started_frame
 

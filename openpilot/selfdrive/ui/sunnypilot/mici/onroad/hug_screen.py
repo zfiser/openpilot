@@ -64,7 +64,7 @@ class HugScreen:
     self._state = HugScreenState()
     self._mode = 0
     self._auto = False
-    self._distances = {key: 0 for key in DISTANCE_KEYS}
+    self._distances = dict.fromkeys(DISTANCE_KEYS, 0)
     self._next_read = 0.0
     self._press_pos: tuple[float, float] | None = None
     self._font = gui_app.font(FontWeight.BOLD)

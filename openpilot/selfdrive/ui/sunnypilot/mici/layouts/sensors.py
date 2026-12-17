@@ -14,6 +14,8 @@ from types import SimpleNamespace
 
 import raylib_nb as rl
 
+from openpilot.selfdrive.ui.sunnypilot import rl_compat
+
 from openpilot.selfdrive.ui.ui_state import ui_state
 from openpilot.selfdrive.ui.sunnypilot.motion_data import G_METER_ENABLED, HeightHold, MotionTracker, TRAIL_BINS, device_pairs, gps_values
 from openpilot.selfdrive.ui.sunnypilot.mici.layouts.car_data import (GREEN, LABEL_COLOR, PAD_RATIO, RED, REFERENCE_HEIGHT,
@@ -84,8 +86,8 @@ class _GMeterRow(Widget):
     # the ball
     radius = (tile.height - 2 * pad) / 2
     cx, cy = tile.x + pad + radius, tile.y + tile.height / 2
-    rl.draw_circle_lines(int(cx), int(cy), radius, RING_COLOR)
-    rl.draw_circle_lines(int(cx), int(cy), radius * RING_G / BALL_G, RING_COLOR)
+    rl_compat.draw_circle_lines(int(cx), int(cy), radius, RING_COLOR)
+    rl_compat.draw_circle_lines(int(cx), int(cy), radius * RING_G / BALL_G, RING_COLOR)
     rl.draw_line(int(cx - radius), int(cy), int(cx + radius), int(cy), RING_COLOR)
     rl.draw_line(int(cx), int(cy - radius), int(cx), int(cy + radius), RING_COLOR)
 
@@ -183,7 +185,7 @@ class _CompassTileRow(_TileRow):
     live = self.bearing is not None
     heading = self.bearing if live else 0.0
     ring = RING_COLOR if live else COMPASS_DIM
-    rl.draw_circle_lines(int(cx), int(cy), r, ring)
+    rl_compat.draw_circle_lines(int(cx), int(cy), r, ring)
     for deg in range(0, 360, 30):  # ticks, longer on the four main directions
       inner = r * (0.78 if deg % 90 == 0 else 0.88)
       rl.draw_line_ex(rose_point(cx, cy, inner, deg, heading), rose_point(cx, cy, r, deg, heading), 2.0, ring)
@@ -195,7 +197,7 @@ class _CompassTileRow(_TileRow):
       rl.draw_text_ex(self._letter_font, letter, rl.Vector2(round(p.x - w.x / 2), round(p.y - w.y / 2)), size, 0, color)
     if live:  # the fixed course marker at the top of the rose
       t = r * 0.22
-      rl.draw_triangle(rl.Vector2(cx, cy - r + t * 1.1), rl.Vector2(cx + t * 0.6, cy - r - t * 0.2),  # counter-clockwise
+      rl_compat.draw_triangle(rl.Vector2(cx, cy - r + t * 1.1), rl.Vector2(cx + t * 0.6, cy - r - t * 0.2),  # counter-clockwise
                        rl.Vector2(cx - t * 0.6, cy - r - t * 0.2), AMBER)                       # on screen, else culled
 
 

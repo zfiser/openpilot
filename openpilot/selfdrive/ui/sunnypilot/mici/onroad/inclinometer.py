@@ -17,6 +17,8 @@ import math
 
 import raylib_nb as rl
 
+from openpilot.selfdrive.ui.sunnypilot import rl_compat
+
 from openpilot.selfdrive.ui.sunnypilot.motion_data import height_ok
 
 MIN_SPEED = 3.0  # m/s, slower: no grade (the GPS ratio is noise and the car's pitch is mostly parking-lot bumps)
@@ -87,7 +89,7 @@ def _tri(a: rl.Vector2, b: rl.Vector2, c: rl.Vector2, color: rl.Color) -> None:
   """A filled triangle in whatever order the points come (raylib only draws counter-clockwise ones on screen)."""
   if (b.x - a.x) * (c.y - a.y) - (b.y - a.y) * (c.x - a.x) > 0:
     b, c = c, b
-  rl.draw_triangle(a, b, c, color)
+  rl_compat.draw_triangle(a, b, c, color)
 
 
 def _quad(p: list, color: rl.Color) -> None:

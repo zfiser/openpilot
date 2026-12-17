@@ -8,6 +8,8 @@ import os
 
 import raylib_nb as rl
 
+from openpilot.selfdrive.ui.sunnypilot import rl_compat
+
 TRIGGER = "/tmp/ui_screenshot_request"
 OUTPUT = "/tmp/ui_screenshot.png"
 
@@ -38,7 +40,7 @@ class ScreenshotOnRequest:
     image = rl.load_image_from_screen()
     try:
       tmp = self._output + ".tmp.png"
-      saved = bool(rl.export_image(image, tmp))
+      saved = bool(rl_compat.export_image(image, tmp))
       if saved:
         os.replace(tmp, self._output)  # the file appears complete or not at all
       return saved

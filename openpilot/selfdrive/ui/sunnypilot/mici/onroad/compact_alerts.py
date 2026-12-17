@@ -15,6 +15,8 @@ import time
 
 import raylib_nb as rl
 
+from openpilot.selfdrive.ui.sunnypilot import rl_compat
+
 from openpilot.system.ui.lib.text_measure import measure_text_cached
 
 STRIP_EVENTS = ("laneChange",)
@@ -31,7 +33,7 @@ BLINK_PERIOD = 0.75  # s, the arrows blink like a turn signal
 
 def event_of(alert_type: str) -> str:
   """'laneChange/warning' -> 'laneChange'."""
-  return alert_type.split("/")[0] if alert_type else ""
+  return alert_type.split("/", maxsplit=1)[0] if alert_type else ""
 
 
 def is_strip(alert_type: str) -> bool:
@@ -119,6 +121,6 @@ def draw_turn_pill(rect: rl.Rectangle, side: int) -> None:
     down = rl.Vector2(end.x - side * 1, end.y + head)
     # counter-clockwise on screen, else culled
     pts = (tip, up, down) if side > 0 else (tip, down, up)
-    rl.draw_triangle(*pts, ARROW_COLOR)
+    rl_compat.draw_triangle(*pts, ARROW_COLOR)
   except Exception:
     pass

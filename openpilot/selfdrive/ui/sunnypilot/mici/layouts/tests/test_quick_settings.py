@@ -27,7 +27,7 @@ def _stub(name: str, **attrs) -> types.ModuleType:
 
 def _load():
   stubs = {
-    "openpilot.selfdrive.ui.mici.layouts.settings.toggles": _stub("t", TogglesLayoutMici=_Base),
+    "openpilot.selfdrive.ui.mici.layouts.settings.driving": _stub("t", DrivingLayoutMici=_Base),
     "openpilot.selfdrive.ui.mici.layouts.settings.developer": _stub("dev", DeveloperLayoutMici=_Base),
     "openpilot.selfdrive.ui.mici.widgets.button": _stub("b", BigButton=_Base),
     "openpilot.selfdrive.ui.mici.widgets.dialog": _stub("d", BigConfirmationDialog=_Base),

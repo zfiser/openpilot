@@ -45,6 +45,7 @@ def _load():
     "openpilot.system.ui.lib.application": _stub_module(
       "openpilot.system.ui.lib.application", FontWeight=mock.MagicMock(), gui_app=_Obj(height=240),
       TextAlignment=mock.MagicMock(), TextAlignmentVertical=mock.MagicMock()),
+    "openpilot.system.ui.lib.text_measure": _stub_module("openpilot.system.ui.lib.text_measure", measure_text_cached=mock.MagicMock()),
     "openpilot.system.ui.widgets": _stub_module("openpilot.system.ui.widgets", Widget=_Widget),
     "openpilot.system.ui.widgets.label": _stub_module("openpilot.system.ui.widgets.label", UnifiedLabel=mock.MagicMock()),
     "openpilot.system.ui.widgets.scroller": _stub_module("openpilot.system.ui.widgets.scroller", Scroller=_Widget),

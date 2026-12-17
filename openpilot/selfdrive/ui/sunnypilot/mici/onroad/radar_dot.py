@@ -18,6 +18,8 @@ Car space as the stock lead bar: x forward, y sideways, z down (the road is at p
 import numpy as np
 import raylib_nb as rl
 
+from openpilot.selfdrive.ui.sunnypilot import rl_compat
+
 from openpilot.selfdrive.ui.sunnypilot.mici.onroad.display_options import RADAR_DOT, DisplayOptions
 from openpilot.selfdrive.ui.ui_state import ui_state
 
@@ -126,8 +128,8 @@ def fit_box(pts: np.ndarray, rect) -> np.ndarray:
 
 def _tri(a, b, c, color) -> None:
   """raylib draws a triangle only in one winding order: draw both."""
-  rl.draw_triangle(a, b, c, color)
-  rl.draw_triangle(a, c, b, color)
+  rl_compat.draw_triangle(a, b, c, color)
+  rl_compat.draw_triangle(a, c, b, color)
 
 
 def radius(distance: float) -> float:

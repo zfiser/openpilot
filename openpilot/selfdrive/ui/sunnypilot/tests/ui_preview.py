@@ -9,7 +9,8 @@ Open the mici UI in a window on a PC with fake onroad data, to look at the sideb
 
   python selfdrive/ui/sunnypilot/tests/ui_preview.py
 
-Drag with the mouse to swipe (left from the road view reaches the car data page). Keys 1-7 pick a scenario, M switches between metric and imperial units (--metric starts in metric),
+Drag with the mouse to swipe (left from the road view reaches the car data page). Keys 1-7 pick a scenario,
+M switches between metric and imperial units (--metric starts in metric),
 N cycles the network between WiFi, LTE and offline (tapping the network icon on the home screen only does something when not on WiFi).
 The values animate (lead distance, confidence, steering, driver head, car data).
 Add --shots DIR to render every scenario headless and save PNGs of the road view and the car data page.
@@ -18,7 +19,10 @@ import argparse
 import os
 import time
 
+import numpy as np
 import raylib_nb as rl
+
+from openpilot.selfdrive.ui.sunnypilot import rl_compat
 
 from openpilot.cereal import log, messaging
 from openpilot.cereal.messaging import PubMaster
@@ -200,13 +204,11 @@ def save_shots(out_dir: str, layout, pm: PubMaster, ui_state) -> None:
       shot = scenario[0].replace("radar marker ", "marker_").replace(", ", "_") if len(scenario) > 9 else f"{idx}_{page_name}"
       path = os.path.join(out_dir, f"{shot}.png")
       image = rl.load_image_from_screen()
-      rl.export_image(image, path)
+      rl_compat.export_image(image, path)
       if page_name.startswith("data_link"):
-        corner = rl.image_copy(image)
-        rl.image_crop(corner, rl.Rectangle(image.width - 64, 0, 64, 32))
-        rl.image_resize_nn(corner, 64 * 8, 32 * 8)
-        rl.export_image(corner, path.replace(".png", "_zoom.png"))
-        rl.unload_image(corner)
+        pixels = np.frombuffer(image.to_bytes(image.width * image.height * 4), dtype=np.uint8).reshape(image.height, image.width, 4)
+        corner = pixels[:32, -64:].repeat(8, axis=0).repeat(8, axis=1)  # the top right corner, 8x bigger
+        rl_compat.write_png(path.replace(".png", "_zoom.png"), corner.shape[1], corner.shape[0], np.ascontiguousarray(corner).tobytes())
       rl.unload_image(image)
       print("saved", path, "-", scenario[0])
       step, wait = step + 1, 0
@@ -246,7 +248,7 @@ def main() -> None:
 
     pm = PubMaster(["deviceState", "pandaStates", "selfdriveState", "radarState", "longitudinalPlan", "carStateSP", "carState", "modelV2",
                    "driverMonitoringState", "driverStateV2", "peripheralState", "selfdriveStateSP", "gpsLocationExternal",
-                   "modelDataV2SP", "extrinsicsCalibration", "deviceMotion", "soundPressure"])
+                   "modelDataV2SP", "extrinsicsCalibration", "deviceMotion", "soundPressure", "carControl"])
 
     if args.shots:
       save_shots(args.shots, layout, pm, ui_state)

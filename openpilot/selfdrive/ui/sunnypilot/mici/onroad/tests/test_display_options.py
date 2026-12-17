@@ -29,13 +29,13 @@ class _Params:
 class TestDisplayOptions(unittest.TestCase):
   def test_on_until_read_and_follows_the_settings(self):
     t = [0.0]
-    params = _Params({k: True for k in do.KEYS} | {do.RPM: False})
+    params = _Params(dict.fromkeys(do.KEYS, True) | {do.RPM: False})
     opts = do.DisplayOptions(params, now=lambda: t[0])
     assert opts.enabled(do.GPS_SPEED) and not opts.enabled(do.RPM)
 
   def test_reads_at_most_once_a_second(self):
     t = [0.0]
-    params = _Params({k: True for k in do.KEYS})
+    params = _Params(dict.fromkeys(do.KEYS, True))
     opts = do.DisplayOptions(params, now=lambda: t[0])
     for _ in range(100):
       opts.enabled(do.GPS_SPEED)

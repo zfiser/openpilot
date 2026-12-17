@@ -114,7 +114,7 @@ def build_state(scenario, t: float | None = None, network_type=log.DeviceState.N
 
   periph = messaging.new_message('peripheralState')
   periph.peripheralState.pandaType = log.PandaState.PandaType.dos
-  periph.peripheralState.voltage = int((12640 if t is None else 12700 + 600 * math.sin(t * 0.3)))  # millivolts
+  periph.peripheralState.voltage = int(12640 if t is None else 12700 + 600 * math.sin(t * 0.3))  # millivolts
   msgs.append(periph)
 
   ss = messaging.new_message('selfdriveState')

@@ -28,7 +28,10 @@ class TestScreenshot(unittest.TestCase):
     self.trigger = str(Path(self.dir.name) / "request")
     self.output = str(Path(self.dir.name) / "out.png")
     self.rl = mock.MagicMock()
-    self.rl.export_image.side_effect = lambda image, path: Path(path).write_bytes(b"png") or True
+    export = mock.patch("openpilot.selfdrive.ui.sunnypilot.rl_compat.export_image")  # raylib_nb has no export_image
+    self.export = export.start()
+    self.addCleanup(export.stop)
+    self.export.side_effect = lambda image, path: Path(path).write_bytes(b"png") or True
     self.shot = _load(self.rl).ScreenshotOnRequest(check_every=1, trigger=self.trigger, output=self.output)
 
   def tearDown(self):
@@ -56,7 +59,7 @@ class TestScreenshot(unittest.TestCase):
     assert results == [False, False, False, False, True]
 
   def test_failed_export_leaves_no_output(self):
-    self.rl.export_image.side_effect = lambda image, path: False
+    self.export.side_effect = lambda image, path: False
     Path(self.trigger).touch()
     assert not self.shot.update()
     assert not Path(self.output).exists()

@@ -9,6 +9,8 @@ import time
 
 import raylib_nb as rl
 
+from openpilot.selfdrive.ui.sunnypilot import rl_compat
+
 from openpilot.common.filter_simple import FirstOrderFilter
 from openpilot.selfdrive.ui.mici.onroad.hud_renderer import HudRenderer
 from openpilot.selfdrive.ui.sunnypilot.mici.onroad import display_options
@@ -187,7 +189,7 @@ class HudRendererSP(HudRenderer):
     o = RPM_OUTLINE
     w = HEIGHT_ICON_W
     for color, grow in ((RPM_OUTLINE_COLOR, o), (OIL_COLOR, 0)):  # counter-clockwise on screen, else culled
-      rl.draw_triangle(rl.Vector2(x + w / 2, y - grow * 1.6), rl.Vector2(x - grow * 1.4, y + height + grow),
+      rl_compat.draw_triangle(rl.Vector2(x + w / 2, y - grow * 1.6), rl.Vector2(x - grow * 1.4, y + height + grow),
                        rl.Vector2(x + w + grow * 1.4, y + height + grow), color)
 
   def _draw_thermometer(self, x: float, y: float, height: float) -> None:

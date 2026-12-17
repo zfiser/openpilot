@@ -52,10 +52,10 @@ class ConfidenceBall(Widget, ConfidenceBallSP):
     self._hidden = hidden
 
   def _update_state(self):
-    # rests at the bottom while disengaged
-    predictions = ui_state.sm['modelV2'].meta.disengagePredictions
     if ui_state.status == UIStatus.OVERRIDE:
       return  # fork: the driver is steering or pedalling, keep the confidence from just before
+    # rests at the bottom while disengaged
+    predictions = ui_state.sm['modelV2'].meta.disengagePredictions
     if ui_state.status in (UIStatus.LAT_ONLY, UIStatus.LONG_ONLY):
       self._confidence_filter.update(1 - max(self.get_animate_status_probs() or [1]))
     else:

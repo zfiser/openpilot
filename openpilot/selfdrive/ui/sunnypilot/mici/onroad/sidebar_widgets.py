@@ -7,6 +7,8 @@ See the LICENSE.md file in the root directory for more details.
 import time
 
 import raylib_nb as rl
+
+from openpilot.selfdrive.ui.sunnypilot import rl_compat
 from openpilot.selfdrive.ui.mici.onroad import SIDE_PANEL_WIDTH
 from openpilot.selfdrive.ui.mici.onroad.confidence_ball import ConfidenceBall
 from openpilot.selfdrive.ui.sunnypilot.mici.onroad import display_options
@@ -194,6 +196,6 @@ class MiciSidebarWidgets(Widget):
     housing = rl.Rectangle(cx - 12, cy - 27, 24, 54)
     rl.draw_rectangle_rounded_lines_ex(housing, 0.35, 8, 3, WHITE)
     for bulb_y in (cy - 16, cy, cy + 16):
-      rl.draw_circle_lines(int(cx), int(bulb_y), 6, WHITE)
-    rl.draw_circle_lines(int(cx), int(cy - 16), 7, TRAFFIC_RED)
+      rl_compat.draw_circle_lines(int(cx), int(bulb_y), 6, WHITE)
+    rl_compat.draw_circle_lines(int(cx), int(cy - 16), 7, TRAFFIC_RED)
     rl.draw_circle(int(cx), int(cy - 16), 4, TRAFFIC_RED)
