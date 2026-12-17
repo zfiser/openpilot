@@ -7,7 +7,7 @@ See the LICENSE.md file in the root directory for more details.
 import re
 import time
 
-import pyray as rl
+import raylib_nb as rl
 
 from openpilot.common.filter_simple import FirstOrderFilter
 from openpilot.selfdrive.ui.mici.onroad.hud_renderer import HudRenderer
@@ -202,7 +202,3 @@ class HudRendererSP(HudRenderer):
     rl.draw_circle_v(bulb, bulb_r + o, RPM_OUTLINE_COLOR)
     rl.draw_rectangle_rounded(stem, 1.0, 6, OIL_COLOR)
     rl.draw_circle_v(bulb, bulb_r, OIL_COLOR)
-
-  def _has_blind_spot_detected(self) -> bool:
-
-    return self.blind_spot_indicators.detected

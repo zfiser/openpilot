@@ -18,7 +18,7 @@ import argparse
 import os
 import time
 
-import pyray as rl
+import raylib_nb as rl
 
 from openpilot.cereal import log, messaging
 from openpilot.cereal.messaging import PubMaster
@@ -246,7 +246,7 @@ def main() -> None:
 
     pm = PubMaster(["deviceState", "pandaStates", "selfdriveState", "radarState", "longitudinalPlan", "carStateSP", "carState", "modelV2",
                    "driverMonitoringState", "driverStateV2", "peripheralState", "selfdriveStateSP", "gpsLocationExternal",
-                   "modelDataV2SP", "extrinsicsCalibration", "deviceMotion", "soundPressure", "liveLocationKalman"])
+                   "modelDataV2SP", "extrinsicsCalibration", "deviceMotion", "soundPressure"])
 
     if args.shots:
       save_shots(args.shots, layout, pm, ui_state)

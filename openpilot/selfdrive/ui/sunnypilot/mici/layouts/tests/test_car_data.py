@@ -34,7 +34,7 @@ def _load():
   """Import car_data.py with the graphics/UI dependencies stubbed, so the logic is testable headless."""
   ui_state = _Obj(started_frame=0, sm=None)
   stubs = {
-    "pyray": mock.MagicMock(),
+    "raylib_nb": mock.MagicMock(),
     "openpilot": _stub_module("openpilot"),
     "openpilot.selfdrive": _stub_module("openpilot.selfdrive"),
     "openpilot.selfdrive.ui": _stub_module("openpilot.selfdrive.ui"),

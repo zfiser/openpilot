@@ -7,9 +7,9 @@ from openpilot.selfdrive.ui.sunnypilot.mici.onroad import inclinometer as inc
 class SM(dict):
   def __init__(self, pitch=None, vned=None, acc=3.0, sats=12):
     super().__init__()
-    self.alive = {"liveLocationKalman": pitch is not None, "gpsLocationExternal": vned is not None}
+    self.alive = {"carControl": pitch is not None, "gpsLocationExternal": vned is not None}
     if pitch is not None:
-      self["liveLocationKalman"] = SimpleNamespace(calibratedOrientationNED=SimpleNamespace(valid=True, value=[0.0, pitch, 0.0]))
+      self["carControl"] = SimpleNamespace(orientationNED=[0.0, pitch, 0.0])
     if vned is not None:
       self["gpsLocationExternal"] = SimpleNamespace(hasFix=True, altitude=300.0, verticalAccuracy=acc, satelliteCount=sats, vNED=vned)
 

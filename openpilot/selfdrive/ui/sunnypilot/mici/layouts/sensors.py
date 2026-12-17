@@ -12,7 +12,7 @@ import math
 import time
 from types import SimpleNamespace
 
-import pyray as rl
+import raylib_nb as rl
 
 from openpilot.selfdrive.ui.ui_state import ui_state
 from openpilot.selfdrive.ui.sunnypilot.motion_data import G_METER_ENABLED, HeightHold, MotionTracker, TRAIL_BINS, device_pairs, gps_values

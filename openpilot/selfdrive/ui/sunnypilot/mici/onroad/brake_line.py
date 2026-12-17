@@ -12,7 +12,7 @@ the same setting (ShowStopDistance). Drawn while moving, also with the path hidd
 Car space as the radar marker (radar_dot.py): x forward, y left, z down (the road is at path z + camera height).
 """
 import numpy as np
-import pyray as rl
+import raylib_nb as rl
 
 from openpilot.selfdrive.ui.sunnypilot.mici.onroad.display_options import STOP_DISTANCE, DisplayOptions
 from openpilot.selfdrive.ui.sunnypilot.mici.onroad.lead_distance import lead_distance

@@ -6,8 +6,8 @@ See the LICENSE.md file in the root directory for more details.
 
 fork: a tiny inclinometer on the driving screen (a sloped line with a little car on it, and the grade in %). Two sources,
 shown side by side at first to compare; since 9 Dec only "P" is shown (SHOW_GPS, the screen was too busy):
-- "P" pitch: liveLocationKalman.calibratedOrientationNED (the car's pitch, IMU + camera + GPS fused, mounting calibration
-  applied); positive = nose up = uphill. Works without GPS; braking / accelerating move it a little.
+- "P" pitch: carControl.orientationNED (the car's pitch from locationd's deviceMotion with the mounting calibration applied by
+  controlsd; liveLocationKalman until openpilot 1.0); positive = nose up = uphill. Works without GPS; braking / accelerating move it a little.
 - "G" GPS: the GPS's own vertical speed over its ground speed (gpsLocationExternal.vNED), only from fixes with a good
   vertical accuracy (motion_data.height_ok). Independent of the car's pitch, needs a good fix.
 Drive 0xe5 (4 Dec, 28 highway minutes, -5 .. +5 %): both against the GPS height over 100 m of road r 0.97-0.98, about 0.6-0.7
@@ -15,7 +15,7 @@ percentage points apart. UI only, every entry point catches its own errors.
 """
 import math
 
-import pyray as rl
+import raylib_nb as rl
 
 from openpilot.selfdrive.ui.sunnypilot.motion_data import height_ok
 
@@ -36,12 +36,12 @@ def _ema(old: float | None, new: float, dt: float) -> float:
 def pitch_grade(sm) -> float | None:
   """The car's pitch as a grade in %, None without a valid pose."""
   try:
-    if not sm.alive["liveLocationKalman"]:
+    if not sm.alive["carControl"]:
       return None
-    o = sm["liveLocationKalman"].calibratedOrientationNED
-    if not o.valid or len(o.value) != 3 or not math.isfinite(o.value[1]):
+    o = sm["carControl"].orientationNED  # empty until controlsd has a calibrated pose
+    if len(o) != 3 or not math.isfinite(o[1]):
       return None
-    return math.tan(float(o.value[1])) * 100.0
+    return math.tan(float(o[1])) * 100.0
   except Exception:
     return None
 

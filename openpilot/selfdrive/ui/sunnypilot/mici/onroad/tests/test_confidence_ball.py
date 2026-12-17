@@ -50,7 +50,7 @@ def _load():
   rl.Color = Color
   ui_state = types.SimpleNamespace(status=UIStatus.ENGAGED)
   stubs = {
-    "pyray": rl,
+    "raylib_nb": rl,
     "openpilot": _stub_module("openpilot"),
     "openpilot.selfdrive": _stub_module("openpilot.selfdrive"),
     "openpilot.selfdrive.ui": _stub_module("openpilot.selfdrive.ui"),

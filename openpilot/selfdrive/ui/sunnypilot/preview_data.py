@@ -160,10 +160,9 @@ def build_state(scenario, t: float | None = None, network_type=log.DeviceState.N
   gps.gpsLocationExternal.vNED = [ground * 0.7, ground * 0.7, -ground * 0.035]  # climbing 3.5 % (the "G" inclinometer)
   msgs.append(gps)
 
-  llk = messaging.new_message('liveLocationKalman')  # the car's pitch for the "P" inclinometer: 4 % uphill
-  llk.liveLocationKalman.calibratedOrientationNED.value = [0.0, math.atan(PITCH_GRADE / 100.0), 0.0]
-  llk.liveLocationKalman.calibratedOrientationNED.valid = True
-  msgs.append(llk)
+  cc = messaging.new_message('carControl')  # the car's pitch for the "P" inclinometer: 4 % uphill
+  cc.carControl.orientationNED = [0.0, math.atan(PITCH_GRADE / 100.0), 0.0]
+  msgs.append(cc)
 
   car = messaging.new_message('carState')
   car.carState.vEgo = ROAD["vEgo"] if road else (20.0 if moving else 0.0)

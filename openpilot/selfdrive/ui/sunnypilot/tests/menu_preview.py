@@ -10,7 +10,7 @@ Renders the toggles menu and its pages headless and saves a PNG of each:  menu_p
 import os
 import sys
 
-import pyray as rl
+import raylib_nb as rl
 
 from openpilot.common.prefix import OpenpilotPrefix
 

@@ -13,7 +13,7 @@ UI only; every entry point catches its own errors (a failure falls back to the n
 """
 import time
 
-import pyray as rl
+import raylib_nb as rl
 
 from openpilot.system.ui.lib.text_measure import measure_text_cached
 

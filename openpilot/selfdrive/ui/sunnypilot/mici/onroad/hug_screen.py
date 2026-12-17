@@ -13,7 +13,7 @@ ends a manual hug, or pauses the automatic one until the next lane change.
 """
 import time
 
-import pyray as rl
+import raylib_nb as rl
 
 from openpilot.selfdrive.ui.sunnypilot.mici.onroad.hug_logic import (CANCEL_MANUAL, CENTER, LEFT, PAUSE_AUTO, RIGHT, HugScreenState,
                                                                      PullDown, arrow_hit, arrow_points, arrow_tap, column_of, press)

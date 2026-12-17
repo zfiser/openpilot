@@ -16,7 +16,7 @@ own closing speed: amber, orange under ORANGE_TTC s to contact, red under RED_TT
 Car space as the stock lead bar: x forward, y sideways, z down (the road is at path z + camera height).
 """
 import numpy as np
-import pyray as rl
+import raylib_nb as rl
 
 from openpilot.selfdrive.ui.sunnypilot.mici.onroad.display_options import RADAR_DOT, DisplayOptions
 from openpilot.selfdrive.ui.ui_state import ui_state

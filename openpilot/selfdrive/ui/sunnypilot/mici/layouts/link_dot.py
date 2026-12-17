@@ -9,7 +9,7 @@ counts its requests (carData "diag_link_sent / _ok / _miss", ecu_data.py); a cha
 fades: dim white = a request went out, green = the ECU answered with data, red = no reply (or only part, a refusal, empty
 data) within the timeout.
 """
-import pyray as rl
+import raylib_nb as rl
 
 SENT_KEY, OK_KEY, MISS_KEY = "diag_link_sent", "diag_link_ok", "diag_link_miss"
 KEYS = (SENT_KEY, OK_KEY, MISS_KEY)

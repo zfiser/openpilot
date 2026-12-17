@@ -43,7 +43,7 @@ def _load_sidebar():
 
   ui_state = _Obj(status=UIStatus.DISENGAGED, started_frame=0, sm=None, is_metric=True, params=None)
   stubs = {
-    "pyray": mock.MagicMock(),
+    "raylib_nb": mock.MagicMock(),
     "openpilot": _stub_module("openpilot"),
     "openpilot.selfdrive": _stub_module("openpilot.selfdrive"),
     "openpilot.selfdrive.ui": _stub_module("openpilot.selfdrive.ui"),

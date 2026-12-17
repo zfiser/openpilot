@@ -15,7 +15,7 @@ MODULE_PATH = Path(__file__).resolve().parents[1] / "screenshot.py"
 
 
 def _load(rl):
-  with mock.patch.dict(sys.modules, {"pyray": rl}):
+  with mock.patch.dict(sys.modules, {"raylib_nb": rl}):
     spec = importlib.util.spec_from_file_location("screenshot_under_test", MODULE_PATH)
     module = importlib.util.module_from_spec(spec)
     spec.loader.exec_module(module)

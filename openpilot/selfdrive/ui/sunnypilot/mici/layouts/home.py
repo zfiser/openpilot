@@ -7,7 +7,7 @@ See the LICENSE.md file in the root directory for more details.
 import math
 import time
 
-import pyray as rl
+import raylib_nb as rl
 
 from openpilot.cereal import log
 from openpilot.selfdrive.ui.mici.layouts.home import HOME_PADDING, MiciHomeLayout, NetworkIcon
