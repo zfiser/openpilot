@@ -4,6 +4,7 @@ Copyright (c) 2021-, Haibin Wen, sunnypilot, and a number of other contributors.
 This file is part of sunnypilot and is licensed under the MIT License.
 See the LICENSE.md file in the root directory for more details.
 """
+import time
 from enum import Enum
 
 from openpilot.cereal import messaging, log, custom
@@ -12,6 +13,7 @@ from opendbc.sunnypilot.car.interfaces import has_bsm
 from openpilot.common.params import Params
 from openpilot.selfdrive.ui.sunnypilot.layouts.settings.display import OnroadBrightness
 from openpilot.selfdrive.ui.sunnypilot.motion_data import G_METER_ENABLED
+from openpilot.selfdrive.ui.sunnypilot.mici.onroad.trip import Trip
 from openpilot.sunnypilot.models.helpers import ACTIVE_BUNDLE_KEYS, get_active_source
 from openpilot.sunnypilot.sunnylink.sunnylink_state import SunnylinkState
 from openpilot.system.ui.lib.application import gui_app
@@ -71,8 +73,13 @@ class UIStateSP:
     self.custom_torque_params: bool = False
     self.torque_override_enabled: bool = False
     self._sp_initialized: bool = False
+    self.trip = Trip()  # this drive's distance and time, counted on every page (the driving screen only shows it)
 
   def update(self) -> None:
+    try:
+      self.trip.update(self.started, self.sm["carState"].vEgo if self.started else 0.0, time.monotonic())
+    except Exception:
+      pass
     if self.sunnylink_enabled:
       self.sunnylink_state.start()
     else:

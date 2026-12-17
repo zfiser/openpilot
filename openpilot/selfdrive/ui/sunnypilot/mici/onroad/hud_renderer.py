@@ -16,7 +16,6 @@ from openpilot.selfdrive.ui.sunnypilot.mici.onroad.rpm import find_rpm, format_r
 from openpilot.selfdrive.ui.sunnypilot.mici.layouts.diag_panels import oil_temp_text
 from openpilot.selfdrive.ui.sunnypilot.motion_data import HeightHold
 from openpilot.selfdrive.ui.sunnypilot.mici.onroad.inclinometer import SHOW_GPS, Inclinometer, draw_slope, grade_text
-from openpilot.selfdrive.ui.sunnypilot.mici.onroad.trip import Trip
 from openpilot.selfdrive.ui.sunnypilot.mici.onroad.sidebar_widgets import GLYPH_BOTTOM, GLYPH_TOP
 from openpilot.selfdrive.ui.sunnypilot.onroad.blind_spot_indicators import BlindSpotIndicators
 from openpilot.selfdrive.ui.ui_state import ui_state
@@ -68,7 +67,6 @@ class HudRendererSP(HudRenderer):
     self._height_text: str | None = None  # "312 m", GPS height above the WGS84 ellipsoid, like the sensors page
     self._height_hold = HeightHold()  # only trustworthy fixes (motion_data.height_ok), the last one held
     self._incline = Inclinometer()  # the road's grade from the car's pitch and from the GPS (inclinometer.py)
-    self._trip = Trip()  # this drive: distance and time, the line under the inclinometer (trip.py)
     self._trip_text: str | None = None
     self._options = display_options.DisplayOptions(ui_state.params)
     self._sp_engaged: bool = False
@@ -98,8 +96,7 @@ class HudRendererSP(HudRenderer):
     except Exception:
       self._height_text = None
     try:
-      self._trip.update(ui_state.started, ui_state.sm["carState"].vEgo if ui_state.started else 0.0, time.monotonic())
-      self._trip_text = self._trip.text(ui_state.is_metric)
+      self._trip_text = ui_state.trip.text(ui_state.is_metric)  # counted in ui_state on every page, not only here
     except Exception:
       self._trip_text = None
 

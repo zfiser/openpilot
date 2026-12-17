@@ -102,8 +102,8 @@ TRIP_SEED = (14200.0, 5040.0)  # the demo drive so far, m and s: the trip line r
 
 def seed_trip(layout, every_frame: bool) -> None:
   """Start the trip line at TRIP_SEED (the shots keep it there, the live preview counts on from it)."""
-  trip = getattr(layout._car_onroad_layout, "_hud_renderer", None)
-  trip = getattr(trip, "_trip", None)
+  from openpilot.selfdrive.ui.ui_state import ui_state
+  trip = getattr(ui_state, "trip", None)
   if trip is not None and trip._started and (every_frame or not getattr(trip, "_seeded", False)):
     trip._meters, trip._seconds = TRIP_SEED
     trip._seeded = True

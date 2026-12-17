@@ -5,7 +5,8 @@ This file is part of sunnypilot and is licensed under the MIT License.
 See the LICENSE.md file in the root directory for more details.
 
 fork: the current drive on the driving screen, "14km|1:24": the distance (the car's speed added up, so it does not wait for
-the odometer's whole kilometres) and the time since the car came on (stops included, like the Today tile). Kept in memory
+the odometer's whole kilometres) and the time since the car came on (stops included, like the Today tile). Counted in
+ui_state (UIStateSP.update) every frame on every page, so a drive spent partly on other pages still counts. Kept in memory
 only: it starts again at 0 with each drive, and also if the UI restarts during a drive.
 """
 from openpilot.common.constants import CV
