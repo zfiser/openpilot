@@ -63,6 +63,10 @@ class MiciHomeLayoutSP(MiciHomeLayout):
       self._upload_poll_time = now
       self._uploading, self._upload_fraction = read_progress()
 
+  def _get_version_text(self):
+    """No version, date, branch or commit under the title: they tell the driver nothing."""
+    return None
+
   def _has_alerts(self) -> bool:
     return bool(self._alert_count_callback and self._alert_count_callback() > 0)
 
