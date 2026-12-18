@@ -153,6 +153,13 @@ class ModelState(ModelStateBase):
     self.adapter.reset_warmup_buffers()
     self.prev_desire[:] = 0
 
+  def clear_turn_desire(self) -> None:
+    for name, queue in self.adapter.input_queues.items():
+      if 'desire' in name and queue.shape[-1] == self.constants.DESIRE_LEN:
+        # written through the host mapping: a tensor op here compiles a kernel mid-drive, ~0.5 s on the first turn
+        history = np.frombuffer(queue.uop.buffer.as_memoryview(allow_zero_copy=True), dtype=queue.dtype.fmt).reshape(queue.shape)
+        history[..., [log.Desire.turnLeft, log.Desire.turnRight]] = 0
+
   @property
   def mlsim(self) -> bool:
     return bool(self.generation is not None and self.generation >= 11)
@@ -402,6 +409,7 @@ def main(demo=False):
   wait_notice = WaitNotice()  # the "no lane" notice only after a few seconds of waiting
   blendful = Blendful()
   blendful_enabled = False
+  turn_clear_pending = False
 
   while True:
     # Keep receiving frames until we are at least 1 frame ahead of previous extra frame
@@ -587,8 +595,15 @@ def main(demo=False):
       except Exception:
         cloudlog.exception("lane width failed")
         width_left = width_right = None
+      turn_active = DH.turn_frames > 0
       DH.update(sm['carState'], sm['carControl'].latActive, lane_change_prob, left_edge, right_edge,
                 width_left, width_right, min_lane_width)
+      # a re-pulse sent late in a turn outlives it and reads as another turn coming: drop it once the model has finished the turn
+      turn_clear_pending = (turn_clear_pending or turn_active) and DH.turn_frames == 0
+      if turn_clear_pending and desire_state[log.Desire.turnLeft] + desire_state[log.Desire.turnRight] < 0.1:
+        turn_clear_pending = False
+        for turn_model in filter(None, (model, small_model)):
+          turn_model.clear_turn_desire()
       try:
         notice = wait_notice.update(DH.lane_change_state == log.LaneChangeState.preLaneChange, DH.waiting_for_lane, DT_MDL)
       except Exception:
